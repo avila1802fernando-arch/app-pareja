@@ -42,10 +42,18 @@
     ["quien_eres", "Tu vida hoy"], ["lo_que_te_trae", "Lo que te trae"], ["objetivos", "Lo que quieres lograr"],
     ["historia", "Tu historia"], ["patrones", "Lo que se te repite"], ["disparadores", "Lo que te activa"],
     ["fortalezas", "Tus fortalezas"], ["lo_que_ayuda", "Lo que te ayuda"], ["como_se_conecta", "Cómo se conecta todo"],
-    ["avances", "Tus avances"], ["a_cuidar", "Lo que conviene cuidar"],
+    ["avances", "Tus avances"], ["a_cuidar", "Lo que conviene cuidar"], ["como_prefiere", "Cómo prefieres que te hable"],
   ];
   // Dictado: el reconocimiento de voz del navegador (lo mismo que el micrófono del teclado). Si no está, no aparece el botón.
-  const Reconocimiento = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  // En el iPhone con la app instalada en la pantalla de inicio, Apple no deja dictar desde la página (el botón fallaba):
+  // ahí no aparece el 🎤 de la app y se usa el del teclado del iPhone, que sí funciona. En Safari normal sigue el botón.
+  const enIPhoneInstalada = (() => {
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    let instalada = navigator.standalone === true;
+    try { instalada = instalada || matchMedia("(display-mode: standalone)").matches; } catch (e) {}
+    return ios && instalada;
+  })();
+  const Reconocimiento = () => (enIPhoneInstalada ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null);
   const IDIOMA_POR_ZONA = {
     "America/Guayaquil": "es-EC", "America/Santiago": "es-CL", "America/Bogota": "es-CO", "America/Lima": "es-PE",
     "America/Mexico_City": "es-MX", "America/Argentina/Buenos_Aires": "es-AR", "America/Caracas": "es-VE", "Europe/Madrid": "es-ES",
@@ -146,6 +154,15 @@
       mic: q(".sv-mic"), escucha: q(".sv-escucha"), voz: q(".pv-voz"),
     });
     el.mic.hidden = !Reconocimiento();
+    // la primera vez que escribe en el iPhone instalado: cómo hablar en vez de escribir
+    el.texto.addEventListener("focus", () => {
+      if (!enIPhoneInstalada) return;
+      try {
+        if (localStorage.getItem("dictado-iphone-visto")) return;
+        localStorage.setItem("dictado-iphone-visto", "1");
+      } catch (e) { return; }
+      X.toast("Para hablar en vez de escribir, toca el micrófono 🎤 del teclado del iPhone (abajo a la derecha). Si no aparece: Ajustes → General → Teclado → Activar dictado");
+    });
     el.voz.addEventListener("click", cambiarVozAuto);
     pintarVozAuto();
     // "Claude está escribiendo…": siempre al final de la conversación
@@ -198,7 +215,7 @@
 
     const pf = dlg("dlg-psico-perfil", `
       <h2 id="dlg-psico-perfil-t">Lo que Claude entiende de ti</h2>
-      <p class="small-note">Es lo que Claude va entendiendo de ti, sesión a sesión, para no empezar de cero. Lo lees solo tú. Si algo no es así, díselo en tu próxima sesión y lo corrige.</p>
+      <p class="small-note">Es lo que Claude va entendiendo de ti, sesión a sesión, para no empezar de cero. Lo lees solo tú. Si algo no es así, díselo en tu próxima sesión y lo corrige. También puedes pedirle cómo quieres que te hable («más directo», «más suave») y lo recuerda.</p>
       <p class="small-note pf-fecha"></p>
       <div class="pf-lista"></div>
       <button type="button" class="link pf-cerrar">Cerrar</button>

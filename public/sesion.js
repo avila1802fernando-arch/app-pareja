@@ -34,7 +34,15 @@
   };
   // Dictado: el reconocimiento de voz del navegador (Chrome lo hace con Google, Safari con Apple: lo mismo que el
   // micrófono del teclado). Si el teléfono no lo tiene, no aparece el botón y queda el micrófono del teclado.
-  const Reconocimiento = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  // En el iPhone con la app instalada en la pantalla de inicio, Apple no deja dictar desde la página (el botón fallaba):
+  // ahí no aparece el 🎤 de la app y se usa el del teclado del iPhone, que sí funciona. En Safari normal sigue el botón.
+  const enIPhoneInstalada = (() => {
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    let instalada = navigator.standalone === true;
+    try { instalada = instalada || matchMedia("(display-mode: standalone)").matches; } catch (e) {}
+    return ios && instalada;
+  })();
+  const Reconocimiento = () => (enIPhoneInstalada ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null);
   const IDIOMA_POR_ZONA = {
     "America/Guayaquil": "es-EC", "America/Santiago": "es-CL", "America/Bogota": "es-CO", "America/Lima": "es-PE",
     "America/Mexico_City": "es-MX", "America/Argentina/Buenos_Aires": "es-AR", "America/Caracas": "es-VE", "Europe/Madrid": "es-ES",
@@ -146,6 +154,15 @@
       mic: q(".sv-mic"), escucha: q(".sv-escucha"),
     });
     el.mic.hidden = !Reconocimiento();
+    // la primera vez que escribe en el iPhone instalado: cómo hablar en vez de escribir
+    el.texto.addEventListener("focus", () => {
+      if (!enIPhoneInstalada) return;
+      try {
+        if (localStorage.getItem("dictado-iphone-visto")) return;
+        localStorage.setItem("dictado-iphone-visto", "1");
+      } catch (e) { return; }
+      X.toast("Para hablar en vez de escribir, toca el micrófono 🎤 del teclado del iPhone (abajo a la derecha). Si no aparece: Ajustes → General → Teclado → Activar dictado");
+    });
     // "escribiendo…" de Claude y de mi pareja: siempre al final de la conversación
     const escribe = (cls, nombre) => {
       const li = nodo("li", `sv-m ${cls} sv-escribe`); li.hidden = true;

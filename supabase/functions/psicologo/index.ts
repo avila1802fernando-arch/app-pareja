@@ -263,6 +263,7 @@ const TITULOS_FORMULACION: [keyof Formulacion, string][] = [
   ["quien_eres", "Su vida hoy"], ["lo_que_te_trae", "Lo que lo trae"], ["objetivos", "Sus objetivos"], ["historia", "Su historia"],
   ["patrones", "Patrones"], ["disparadores", "Disparadores"], ["fortalezas", "Fortalezas"], ["lo_que_ayuda", "Lo que le ayuda"],
   ["como_se_conecta", "Cómo se conecta"], ["avances", "Avances"], ["a_cuidar", "A cuidar"],
+  ["como_prefiere", "Cómo prefiere que le hables (esto manda sobre tu estilo por defecto)"],
 ];
 
 // Lo que sabe de esta persona. Cambia solo entre una sesión y otra (por eso va después de las instrucciones, que no cambian).
@@ -284,9 +285,9 @@ function contexto(d: Datos): string {
   }
   l.push("", `# Tu formulación de su caso (lo que has ido entendiendo de ${yo.trato === "ella" ? "ella" : "él"})`, "");
   const f = d.formulacion;
-  const conTexto = f ? TITULOS_FORMULACION.filter(([k]) => typeof f[k] === "string" && f[k].trim()) : [];
+  const conTexto = f ? TITULOS_FORMULACION.filter(([k]) => typeof f[k] === "string" && f[k]!.trim()) : [];
   if (!conTexto.length) l.push(`Todavía no tienes: estás empezando a ${yo.trato === "ella" ? "conocerla" : "conocerlo"}.`);
-  for (const [k, titulo] of conTexto) l.push(`${titulo}: ${f![k].trim()}`);
+  for (const [k, titulo] of conTexto) l.push(`${titulo}: ${f![k]!.trim()}`);
 
   l.push("", "# Sus sesiones anteriores contigo", "");
   if (!d.anteriores.length) l.push("Todavía no tiene: esta es la primera.");

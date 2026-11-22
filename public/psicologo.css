@@ -10,35 +10,61 @@
   --sv-mia:color-mix(in srgb,var(--accent) 14%,var(--card));
   --sv-claude-borde:color-mix(in srgb,var(--accent) 38%,var(--line)); /* (en :root quedó con el rosa de la pareja) */
   --sv-sombra:rgba(20,60,55,.45);
+  --renglon-tinta:color-mix(in srgb,var(--accent) 17%,transparent);
 }
 @media (prefers-color-scheme:dark){
   .psico{--accent:#6cc7b9;--accent-hondo:#2f7d74;--on-accent:#0d2622;--sv-mia:color-mix(in srgb,var(--accent) 18%,var(--card));--sv-sombra:rgba(0,0,0,.6)}
 }
 .psico svg:not(.ico){fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-/* ---- la tarjeta del Inicio ---- */
-.psico-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:18px 16px 12px;border-radius:22px;overflow:hidden;
-  background:var(--papel);border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));box-shadow:0 16px 28px -24px var(--sv-sombra)}
-.psico-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--aereo)}
-.pc-cab{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
-.pc-ico{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
-.pc-ico svg{width:24px;height:24px}
-.psico-card .eyebrow{margin:0;display:flex;align-items:center;gap:5px}
-.psico-card .eyebrow .ico{width:14px;height:14px}
-.pc-titulo{margin:0;font-size:1.25rem;line-height:1.2;text-wrap:balance}
-.pc-sub{margin:2px 0 0}
-.pc-tarea{position:relative;margin:8px 0 2px;padding:12px 14px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--card)}
-.pc-tarea .pt-titulo{margin:0 0 2px;font-family:var(--hand);font-size:1.2rem;font-weight:700;line-height:1;color:var(--accent)}
-.pc-tarea p{margin:0;font-size:.92rem;line-height:1.45}
-.pc-botones{display:flex;flex-direction:column;gap:0;margin-top:8px}
+/* ---- la tarjeta del Inicio: un cuaderno personal ----
+   Tapa de tela verde azulada con su lomo y su elástico, una etiqueta de papel con el título y la tarea de la semana
+   guardada adentro como hoja suelta con renglones. La pareja escribe cartas (correo aéreo); esto es un cuaderno propio. */
+.psico-card{position:relative}
+.pc-tapa{
+  --tela:#256259;--tela-honda:#163f3a;--en-tela:#eaf4f1;
+  /* adentro de la tapa, los botones son de papel con tinta verde */
+  --accent:#fbf7ee;--on-accent:#1f5c55;--accent-hondo:#0d2925;--filete:rgba(31,92,85,.3);--muted:rgba(234,244,241,.78);
+  position:relative;display:flex;flex-direction:column;gap:14px;padding:22px 50px 12px 26px;border-radius:5px 18px 18px 5px;color:var(--en-tela);
+  background:
+    repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.06) 0 1px,transparent 1px 3px),
+    linear-gradient(155deg,var(--tela),var(--tela-honda));
+  box-shadow:inset 9px 0 0 rgba(0,0,0,.16),inset 10px 0 0 rgba(255,255,255,.06),0 20px 30px -22px rgba(16,52,47,.75)}
+@media (prefers-color-scheme:dark){.pc-tapa{--tela:#1f5149;--tela-honda:#12332f}} /* (la etiqueta y la hoja, un poco más apagadas de noche: ver abajo) */
+/* el elástico que cierra el cuaderno */
+.pc-elastico{position:absolute;top:0;bottom:0;right:20px;width:11px;pointer-events:none;
+  background:linear-gradient(90deg,#0c2724,#1d4c46 40%,#0c2724);box-shadow:-1px 0 0 rgba(255,255,255,.05),1px 0 0 rgba(0,0,0,.25)}
+/* la etiqueta de papel, con su doble filete */
+.pc-etiqueta{align-self:flex-start;max-width:100%;padding:11px 16px 10px;border-radius:3px;background:#fbf7ee;color:#1f2e2c;
+  box-shadow:inset 0 0 0 4px #fbf7ee,inset 0 0 0 5px rgba(31,92,85,.4),0 2px 0 rgba(0,0,0,.18)}
+.pc-quien{display:flex;align-items:center;gap:5px;margin:0;font-family:var(--hand);font-size:1.15rem;font-weight:700;line-height:1;color:#2f7d74}
+.pc-quien .ico{width:14px;height:14px}
+.pc-titulo{margin:3px 0 1px;font-size:1.3rem;line-height:1.15;text-wrap:balance;color:#1f2e2c}
+.pc-solo{margin:0;font-size:.76rem;color:#55706b}
+.pc-sub{margin:0;font-size:.86rem;line-height:1.45;color:var(--muted)}
+/* la tarea: una hoja suelta con renglones, metida en el cuaderno */
+.pc-tarea{margin:0 -6px 0 0;padding:11px 14px 12px;font-size:.92rem;border-radius:2px;color:#1f2e2c;transform:rotate(-.8deg);
+  background:linear-gradient(to bottom,transparent calc(1.45em - 1px),rgba(47,125,116,.22) calc(1.45em - 1px)) 0 0/100% 1.45em content-box content-box,#fbf7ee;
+  box-shadow:0 8px 14px -10px rgba(0,0,0,.55)}
+.pc-tarea .pt-titulo{margin:0;font-family:var(--hand);font-size:1.3em;font-weight:700;line-height:calc(1.45em / 1.3);color:#2f7d74} /* (cada línea, del alto de un renglón) */
+.pc-tarea p{margin:0;line-height:1.45em}
+.pc-botones{display:flex;flex-direction:column;gap:2px}
 .pc-botones .pc-empezar{width:100%}
-.pc-links{display:flex;flex-wrap:wrap;justify-content:center}
+.pc-links{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+.pc-links button.link{color:var(--muted);line-height:1.25;text-wrap:balance}
+.pc-links button[hidden]+button,.pc-links button:has(+ button[hidden]){grid-column:1/-1}
+.pc-tapa button:focus-visible{outline-color:#fbf7ee}
 
 /* ---- la conversación ---- */
 body.con-psico{overflow:hidden}
 body.con-psico .tabs,body.con-psico .campana,body.con-psico .fondo{visibility:hidden}
 .sv.psico .sv-m.claude .sv-quien{color:var(--accent)}
-.sv.psico .sv-m.claude .sv-burbuja{border-style:solid;border-width:1px}
+/* Claude escribe en una hoja de cuaderno: renglones verdes y el margen a la izquierda */
+.sv.psico .sv-m.claude .sv-burbuja{padding-left:24px;
+  background:linear-gradient(90deg,transparent 13px,color-mix(in srgb,var(--accent) 45%,transparent) 13px 14px,transparent 14px) border-box,
+    linear-gradient(to bottom,transparent calc(1.55em - 1px),var(--renglon-tinta) calc(1.55em - 1px)) 0 0/100% 1.55em content-box content-box,var(--papel)}
+.sv.psico .pv-pie-burbuja{background:var(--papel);padding-top:4px}
 .sv.psico .sv-intro .ico{color:var(--accent)}
 /* escuchar: el botón de cada respuesta y, arriba, «leer solas» */
 .psico .sv-cab{grid-template-columns:44px minmax(0,1fr) auto auto}
@@ -71,3 +97,9 @@ button.pf-borrar{color:#b3261e}
 @media (prefers-color-scheme:dark){button.pf-borrar{color:#ff8a80}}
 .dlg-psico-borrar .pb-ok{background:#b3261e;color:#fff}
 @media (prefers-color-scheme:dark){.dlg-psico-borrar .pb-ok{background:#ff8a80;color:#2a0b08}}
+
+/* de noche, el papel del cuaderno no encandila */
+@media (prefers-color-scheme:dark){
+  .pc-etiqueta{background:#e4ddcd;box-shadow:inset 0 0 0 4px #e4ddcd,inset 0 0 0 5px rgba(31,92,85,.45),0 2px 0 rgba(0,0,0,.3)}
+  .pc-tarea{background-color:#e4ddcd}
+}

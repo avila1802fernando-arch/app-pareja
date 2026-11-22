@@ -167,7 +167,9 @@
     const escribe = (cls, nombre) => {
       const li = nodo("li", `sv-m ${cls} sv-escribe`); li.hidden = true;
       const n = nodo("p", "sv-quien"); if (cls === "claude") n.innerHTML = ICONOS.pluma; n.append(nombre);
-      const b = nodo("div", "sv-burbuja"); b.innerHTML = '<span class="sv-puntos" aria-hidden="true"><i></i><i></i><i></i></span>';
+      // Claude escribe a mano (una línea de tinta que se va trazando); tu pareja, con los puntitos de siempre
+      const b = nodo("div", "sv-burbuja");
+      b.innerHTML = cls === "claude" ? '<span class="sv-tinta" aria-hidden="true"></span>' : '<span class="sv-puntos" aria-hidden="true"><i></i><i></i><i></i></span>';
       b.append(nodo("span", "sr", `${nombre} está escribiendo`));
       li.append(n, b); return li;
     };

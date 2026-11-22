@@ -95,16 +95,21 @@
     if (el) return;
     el = {};
     const card = nodo("section", "psico psico-card"); card.id = "psico-card"; card.setAttribute("aria-labelledby", "psico-titulo");
+    // un cuaderno personal: tapa de tela con su elástico, la etiqueta de papel y la tarea guardada como hoja suelta
     card.innerHTML = `
-      <div class="pc-cab">
-        <span class="pc-ico" aria-hidden="true">${ICONOS.hoja}</span>
-        <div><p class="eyebrow">${ICONOS.candado}Tu espacio · solo tú lo ves</p><h2 class="pc-titulo" id="psico-titulo"></h2></div>
-      </div>
-      <p class="small-note pc-sub"></p>
-      <div class="pc-tarea" hidden><p class="pt-titulo">Tu tarea de esta semana</p><p class="pt-texto"></p></div>
-      <div class="pc-botones">
-        <button type="button" class="pc-empezar"></button>
-        <div class="pc-links"><button type="button" class="link pc-anteriores"></button><button type="button" class="link pc-entiende">Lo que Claude entiende de ti</button></div>
+      <div class="pc-tapa">
+        <div class="pc-etiqueta">
+          <p class="pc-quien">${ICONOS.candado}Tu espacio</p>
+          <h2 class="pc-titulo" id="psico-titulo"></h2>
+          <p class="pc-solo">Solo tú lo ves</p>
+        </div>
+        <p class="pc-sub"></p>
+        <div class="pc-tarea" hidden><p class="pt-titulo">Tu tarea de esta semana</p><p class="pt-texto"></p></div>
+        <div class="pc-botones">
+          <button type="button" class="pc-empezar"></button>
+          <div class="pc-links"><button type="button" class="link pc-anteriores"></button><button type="button" class="link pc-entiende">Lo que Claude entiende de ti</button></div>
+        </div>
+        <span class="pc-elastico" aria-hidden="true"></span>
       </div>`;
     const q = (s) => card.querySelector(s);
     Object.assign(el, {
@@ -168,7 +173,8 @@
     // "Claude está escribiendo…": siempre al final de la conversación
     const li = nodo("li", "sv-m claude sv-escribe"); li.hidden = true;
     const n = nodo("p", "sv-quien"); n.innerHTML = ICONOS.pluma; n.append("Claude");
-    const b = nodo("div", "sv-burbuja"); b.innerHTML = '<span class="sv-puntos" aria-hidden="true"><i></i><i></i><i></i></span>';
+    // Claude escribe a mano: una línea de tinta que se va trazando (sesion.css: .sv-tinta)
+    const b = nodo("div", "sv-burbuja"); b.innerHTML = '<span class="sv-tinta" aria-hidden="true"></span>';
     b.append(nodo("span", "sr", "Claude está escribiendo"));
     li.append(n, b); el.escribeClaude = li;
 

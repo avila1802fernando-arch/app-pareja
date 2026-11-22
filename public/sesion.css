@@ -91,7 +91,16 @@ body.con-sesion .tabs,body.con-sesion .campana,body.con-sesion .fondo{visibility
 .sv-burbuja b{font-weight:700}
 .sv-m.mio .sv-burbuja{background:var(--sv-mia);border-bottom-right-radius:6px}
 .sv-m.suyo .sv-burbuja{background:var(--sv-suya);border-bottom-left-radius:6px}
-.sv-m.claude .sv-burbuja{background:var(--card);border:1.5px dashed var(--sv-claude-borde);border-top-left-radius:6px;box-shadow:0 10px 18px -16px var(--sv-sombra)}
+/* Claude escribe en papel de carta con renglones (ustedes, en burbujas): así su voz se distingue de la de los dos.
+   Los renglones van solo en el texto (content-box) y caen justo debajo de cada línea (1.55em = el interlineado). */
+.sv-m.claude .sv-burbuja{
+  background:linear-gradient(to bottom,transparent calc(1.55em - 1px),var(--renglon-tinta) calc(1.55em - 1px)) 0 0/100% 1.55em content-box content-box,var(--papel);
+  border:1px solid var(--sv-claude-borde);border-radius:4px 16px 16px 16px;box-shadow:0 12px 20px -18px var(--sv-sombra)}
+.sv-m.claude .sv-burbuja time{background:var(--papel);padding-top:4px} /* la hora, en papel limpio */
+/* mientras Claude escribe: una línea de tinta que se va trazando */
+.sv-tinta{display:block;width:96px;height:16px;background:var(--accent);
+  -webkit-mask:var(--garabato) no-repeat left center/96px 9px;mask:var(--garabato) no-repeat left center/96px 9px;
+  animation:sv-traza 1.9s var(--salida) infinite}
 .sv-m.mio.seguido .sv-burbuja{border-top-right-radius:8px}
 .sv-m.suyo.seguido .sv-burbuja{border-top-left-radius:8px}
 .sv-burbuja time{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:3px;font-size:.7rem;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -186,8 +195,9 @@ body.con-sesion .tabs,body.con-sesion .campana,body.con-sesion .fondo{visibility
 @keyframes sv-carta{from{opacity:0;transform:translateY(28px) rotate(-2deg)}}
 @keyframes sv-mic{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 50%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
 @keyframes sv-onda{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes sv-traza{0%{clip-path:inset(0 100% 0 0)}65%,85%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(0 0 0 0);opacity:0}}
 @media (prefers-reduced-motion:reduce){
   .sv,.sv.sale,.sv-m.nuevo,.sv-carta.llega,.sv-mic.escuchando{animation:none!important}
-  .sv-puntos i,.sc-presencia::before{animation:none!important;opacity:.65}
+  .sv-puntos i,.sc-presencia::before,.sv-tinta{animation:none!important;opacity:.65}
   .sv-ondas i{animation:none!important;transform:scaleY(.7)}
 }

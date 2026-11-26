@@ -413,7 +413,7 @@
     ).on("postgres_changes",
       // si mi pareja cambia su nombre o su zona horaria, lo vemos al instante
       { event: "UPDATE", schema: "public", table: "perfiles", filter: `id=eq.${otro.id}` },
-      (payload) => { otro = { ...otro, ...payload.new }; tituloHome(); render(); renderDispo(); renderRelojes(); renderAvatares(); renderDistancia(); }
+      (payload) => { otro = { ...otro, ...payload.new }; tituloHome(); render(); renderDispo(); renderRelojes(); renderAvatares(); renderDistancia(); renderJuntos(); }
     ).on("postgres_changes",
       // "juntos desde" cambiado por cualquiera de los dos, o mi pareja que por fin llegó
       { event: "UPDATE", schema: "public", table: "parejas", filter: `id=eq.${pareja.id}` },
@@ -467,7 +467,8 @@
         const ev = payload.new;
         if (payload.eventType === "INSERT" && ev.creado_por !== user.id) toast(`${otro.nombre} agendó: ${ev.titulo}`);
         if (!$("tab-calendario").hidden) cargarCal();
-        cargarJuntos();
+        const antes = proximo;
+        cargarJuntos().then(() => avisarHora(antes, payload));
       }
     ), null, recargar);
     canal.abrir();
@@ -1131,13 +1132,16 @@
   // instante → "YYYY-MM-DDTHH:MM" (lo que usa <input type=datetime-local>) en una zona
   const aWall = (iso, tz) => { const p = partes(iso, tz); return `${p.y}-${pad(p.m)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}`; };
   const claveDia = (iso, tz) => aWall(iso, tz).slice(0, 10);
-  // "YYYY-MM-DDTHH:MM" en una zona → instante ISO (UTC)
+  // "YYYY-MM-DDTHH:MM" en una zona → instante ISO (UTC). Con el cambio de hora (Chile): de una hora que pasa dos veces
+  // se toma la primera, y una que no existe (el reloj la salta) se corre lo mismo que se adelanta el reloj.
   function aIso(wall, tz) {
     const [y, m, d, h, mi] = wall.split(/[-T:]/).map(Number);
     const comoUtc = Date.UTC(y, m - 1, d, h, mi);
-    let utc = comoUtc - offsetMin(tz, new Date(comoUtc)) * 60000;
-    utc = comoUtc - offsetMin(tz, new Date(utc)) * 60000; // segunda pasada por si cae en cambio de hora
-    return new Date(utc).toISOString();
+    // con el desfase del día antes y con el del día después: solo cambian si justo hay cambio de hora
+    const con = (t) => comoUtc - offsetMin(tz, new Date(t)) * 60000;
+    const vale = (t) => comoUtc - t === offsetMin(tz, new Date(t)) * 60000;
+    const antes = con(comoUtc - 86400000), despues = con(comoUtc + 86400000);
+    return new Date(vale(antes) || !vale(despues) ? antes : despues).toISOString();
   }
   const sumarDia = (k) => { const [y, m, d] = k.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d + 1)); return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`; };
   function fechaCorta(iso, tz) {
@@ -1257,8 +1261,9 @@
     $("ev-inicio").value = ev ? aWall(ev.inicio, miTz()) : `${k || claveDia(new Date().toISOString(), miTz())}T20:00`;
     $("ev-fin").value = ev && ev.fin ? aWall(ev.fin, miTz()) : "";
     $("ev-nota").value = ev ? ev.nota || "" : "";
+    $("ev-exacta").checked = !!(ev && ev.hora_exacta);
     $("ev-borrar").hidden = !ev;
-    notaSuya();
+    notaSuya(); casillaExacta();
     $("dlg-evento").showModal();
   }
   function notaSuya() {
@@ -1268,6 +1273,20 @@
     $("ev-suya").textContent = `Para ${otro.nombre} es el ${fechaCorta(iso, suTz())} a las ${hora(iso, suTz())}.`;
   }
   $("ev-inicio").addEventListener("input", notaSuya);
+  // Solo los viajes y las citas se cuentan en el Inicio
+  function casillaExacta() { $("ev-exacta-caja").hidden = !["viaje", "cita"].includes($("ev-tipo").value); }
+  $("ev-tipo").addEventListener("change", casillaExacta);
+  // Guarda un evento del calendario (nuevo, o los cambios del que tiene ese id). Si la base todavía no tiene hora_exacta
+  // (falta correr hora-exacta.sql), se guarda lo demás y se sigue contando por días: queda avisado en `sinExacta`.
+  async function guardarEvento(fila, id) {
+    const hacer = (f) => (id ? sb.from("eventos_cal").update(f).eq("id", id)
+      : sb.from("eventos_cal").insert({ ...f, pareja_id: pareja.id, creado_por: user.id })).select("id");
+    const r = await hacer(fila);
+    if (!r.error || !/hora_exacta/.test(r.error.message || "")) return r;
+    const { hora_exacta, ...resto } = fila;
+    return { ...(await hacer(resto)), sinExacta: hora_exacta };
+  }
+  const SIN_EXACTA = "Guardado, pero falta actualizar la base para contar hasta el segundo";
   $("btn-nuevo").addEventListener("click", () => abrirEvento(null, diaSel));
   $("ev-cancelar").addEventListener("click", () => $("dlg-evento").close());
   $("f-evento").addEventListener("submit", async (e) => {
@@ -1279,12 +1298,11 @@
       nota: $("ev-nota").value.trim() || null,
     };
     if (fila.fin && fila.fin < fila.inicio) { toast("Termina antes de empezar, revisa las horas"); return; }
-    const q = editando
-      ? sb.from("eventos_cal").update(fila).eq("id", editando.id)
-      : sb.from("eventos_cal").insert({ ...fila, pareja_id: pareja.id, creado_por: user.id });
-    const { error } = await q;
+    const exacta = !$("ev-exacta-caja").hidden && $("ev-exacta").checked;
+    if (exacta || (editando && editando.hora_exacta)) fila.hora_exacta = exacta;
+    const { error, sinExacta } = await guardarEvento(fila, editando && editando.id);
     if (error) { toast("No se pudo guardar"); return; }
-    $("dlg-evento").close(); toast(editando ? "Cambiado ❤️" : "Agendado ❤️"); cargarCal(); cargarJuntos();
+    $("dlg-evento").close(); toast(sinExacta ? SIN_EXACTA : editando ? "Cambiado ❤️" : "Agendado ❤️"); cargarCal(); cargarJuntos();
   });
   $("ev-borrar").addEventListener("click", async () => {
     if (!editando || !confirm("¿Borrar este evento?")) return;
@@ -1373,9 +1391,12 @@
     else if (l) { const n = diasEntre(pareja.desde, hoy); j.innerHTML = `Llevamos <b>${n.toLocaleString("es")}</b> ${n === 1 ? "día" : "días"} de novios 💞`; }
     // cuánto falta para vernos
     const f = $("ritual-falta"), dias = proximo ? diasEntre(hoy, claveDia(proximo.inicio, miTz())) : null;
+    const seg = proximo && proximo.hora_exacta ? segundosPara(proximo) : 0; // 0: sin hora exacta (o ya llegó)
     f.hidden = dias === null;
-    if (dias > 1) f.innerHTML = `y faltan <b>${dias.toLocaleString("es")}</b> días para vernos ✈️`;
+    if (seg && dias === 2) f.textContent = "¡y pasado mañana nos vemos! ✈️";
+    else if (dias > 1) f.innerHTML = `y faltan <b>${(seg ? Math.floor(seg / 86400) : dias).toLocaleString("es")}</b> días para vernos ✈️`;
     else if (dias === 1) f.textContent = "¡y mañana por fin nos vemos! 😭💞";
+    else if (seg) f.textContent = `¡y hoy a las ${hora(proximo.inicio, miTz())} por fin nos vemos! 💞`;
     else if (dias !== null) f.textContent = "y hoy estamos juntos 💞";
     $("ritual-frase").textContent = fraseDeHoy();
     $("ritual-firma").textContent = `${otro.nombre} y tú, un día más cerca 💗`;
@@ -1417,13 +1438,17 @@
     if (!ya) setTimeout(() => lluvia(emoji, 22), 700);
     return !ya;
   }
-  // El gran día: cuando por fin se ven, una celebración a pantalla completa (una vez)
+  // El gran día: cuando por fin se ven, una celebración a pantalla completa (una vez). Con la hora exacta es en ese
+  // momento (o al abrir la app ese mismo día); si se mueve la hora, se celebra en la nueva.
   function granDia() {
-    if (!celebrarUnaVez("gran-dia-" + proximo.inicio.slice(0, 10), "💞")) return;
+    const exacta = proximo.hora_exacta;
+    if (exacta && Date.now() - new Date(proximo.inicio).getTime() > RECIEN) return;
+    if (!celebrarUnaVez("gran-dia-" + (exacta ? proximo.inicio : proximo.inicio.slice(0, 10)), "💞")) return;
     granDiaHoy = true;
+    $("gran-titulo").textContent = exacta ? "¡Llegó el momento!" : "¡Hoy es el día!";
     $("gran-texto").textContent = /primera vez/i.test(proximo.titulo)
       ? "Hoy se ven por primera vez. Abrácense muy fuerte 🤗" : proximo.titulo;
-    setTimeout(() => $("dlg-gran-dia").showModal(), 900);
+    setTimeout(() => { if (!$("dlg-gran-dia").open) $("dlg-gran-dia").showModal(); }, 900);
   }
   $("gran-cerrar").addEventListener("click", () => { $("dlg-gran-dia").close(); lluvia("💗", 20); });
 
@@ -1492,13 +1517,17 @@
 
   // El próximo viaje o cita del calendario es el encuentro que contamos
   async function cargarJuntos() {
-    // el que está pasando ahora (no terminó) o, si no hay, el siguiente: los ya pasados no cuentan
-    const ahora = new Date().toISOString();
-    const { data, error } = await sb.from("eventos_cal").select("titulo, tipo, inicio, fin, creado_en")
+    // el que está pasando ahora (no terminó) o, si no hay, el siguiente: los ya pasados no cuentan. Uno con la hora
+    // exacta y sin final se queda un rato más (un viaje, un día; una cita, 3 horas): así, al abrir la app después de
+    // llegar a cero, se ve «¡Por fin juntos!».
+    const t = Date.now(), DIA = 86400000, iso = (x) => new Date(x).toISOString(), ms = (x) => (x ? new Date(x).getTime() : 0);
+    // (todas las columnas: así funciona igual mientras la base no tenga hora_exacta)
+    const { data, error } = await sb.from("eventos_cal").select("*")
       .eq("pareja_id", pareja.id).in("tipo", ["viaje", "cita"])
-      .or(`fin.gte."${ahora}",inicio.gte."${ahora}"`).order("inicio").limit(1);
+      .or(`fin.gte."${iso(t)}",inicio.gte."${iso(t - DIA)}"`).order("inicio").limit(12);
     if (error) return; // sin red se queda la cuenta que ya se veía
-    proximo = (data && data[0]) || null;
+    proximo = (data || []).find((ev) => ms(ev.inicio) >= t || ms(ev.fin) >= t
+      || (ev.hora_exacta && !ev.fin && ms(ev.inicio) >= t - (ev.tipo === "viaje" ? DIA : DIA / 8))) || null;
     renderJuntos();
   }
   function renderJuntos() {
@@ -1526,24 +1555,39 @@
 
     const num = $("heart-num");
     num.hidden = $("cuenta").hidden = !proximo;
+    pintarCuenta(); programarCuenta();
     if (!proximo) return;
-    const ahora = Date.now(), ini = new Date(proximo.inicio).getTime();
+    const ahora = Date.now(), ini = new Date(proximo.inicio).getTime(), exacta = !!proximo.hora_exacta;
+    const seg = Math.max(0, Math.ceil((ini - ahora) / 1000));
     const dias = diasEntre(diaHoy(), claveDia(proximo.inicio, miTz()));
+    // con la hora exacta, los días son los que dice la cuenta (de 24 horas); sin ella, los del calendario
+    const quedan = exacta ? Math.floor(seg / 86400) : dias;
     let n, txt;
     // Hitos de la espera: mensaje especial y lluvia de corazones (una vez por hito)
     const HITOS = {
       100: "¡Faltan solo 100 días! 💯", 50: "¡Faltan 50 días! Ya falta menos 💪", 30: "¡Un mes y se ven! 🗓️",
       14: "¡Dos semanas! 💓", 7: "¡Una semana! Prepara el abrazo 🤗", 3: "¡Solo 3 días! 😍", 2: "¡Pasado mañana! 😍",
     };
-    if (ini <= ahora) { n = "💞"; txt = "¡Por fin juntos!"; granDia(); }
+    const celebrarHito = (h) => celebrarUnaVez(`hito-${h}-${proximo.inicio}`, "💞");
+    if (ini <= ahora) {
+      n = "💞"; txt = "¡Por fin juntos!"; granDia();
+      if (/ s$/.test(ultimoNum || "")) { vibrar([200, 100, 200, 100, 600]); lluvia("💗", 34); } // se veían los últimos segundos
+    }
+    else if (exacta) {
+      n = enElCorazon(seg);
+      // «hoy», «mañana» y «pasado mañana» son del calendario; los demás hitos, de la cuenta
+      const h = quedan < 3 ? (dias === 2 ? 2 : 0) : quedan;
+      txt = dias <= 0 ? "¡hoy nos vemos, por fin!" : dias === 1 ? "¡mañana nos vemos! 😭💞" : HITOS[h] || "nos vemos en";
+      if (dias <= 1) celebrarHito(Math.max(0, dias)); else if (HITOS[h]) celebrarHito(h);
+    }
     else if (dias <= 0) { n = "¡Hoy!"; txt = "hoy se ven, por fin"; granDia(); }
-    else if (dias === 1) { n = "1"; txt = "día para vernos · ¡es mañana! 😭💞"; celebrarUnaVez("hito-1-" + proximo.inicio, "💞"); }
-    else { n = String(dias); txt = HITOS[dias] || "días para vernos"; if (HITOS[dias]) celebrarUnaVez(`hito-${dias}-${proximo.inicio}`, "💞"); }
+    else if (dias === 1) { n = "1"; txt = "día para vernos · ¡es mañana! 😭💞"; celebrarHito(1); }
+    else { n = String(dias); txt = HITOS[dias] || "días para vernos"; if (HITOS[dias]) celebrarHito(dias); }
     // el número cuenta hasta su valor la primera vez y da un saltito cuando cambia
     if (n !== ultimoNum) {
       const antes = Number(ultimoNum), ahoraN = Number(n);
       if (/^\d+$/.test(n)) contar(num, ahoraN, Number.isFinite(antes) && ultimoNum !== null ? antes : 0); else num.textContent = n;
-      if (ultimoNum !== null) animar(num, "salta");
+      if (ultimoNum !== null && !/ s$/.test(n)) animar(num, "salta"); // (en el último minuto cambia cada segundo)
       ultimoNum = n;
     }
     num.classList.toggle("chico", n.length > 3);
@@ -1555,9 +1599,167 @@
     $("espera").hidden = ini <= ahora;
     $("espera").setAttribute("aria-valuenow", pct);
     $("espera-bar").style.width = pct + "%";
-    $("espera-txt").textContent = ini > ahora ? `Ya pasó el ${pct}% de la espera ♥` : "";
+    const recien = exacta && ini <= ahora && ahora - ini < RECIEN; // acaba de llegar la hora
+    $("espera-txt").textContent = ini > ahora ? `Ya pasó el ${pct}% de la espera ♥` : recien ? "Se acabó la espera ♥" : "";
+    // la hora de cada uno y el botón para ponerla, cambiarla o, si el viaje se atrasa, volver a contar
+    $("cuenta-horas").hidden = !(exacta && (ini > ahora || recien));
+    $("cuenta-horas").textContent = exacta ? horasDeCadaUno(proximo.inicio) : "";
+    $("cuenta-poner").hidden = ini <= ahora && !recien;
+    $("cuenta-poner-txt").textContent = !exacta ? "¿A qué hora se ven? Pon la hora exacta" : ini > ahora ? "Cambiar la hora" : "¿Se atrasó? Cambia la hora y sigue la cuenta";
   }
   $("juntos-poner").addEventListener("click", () => { irA("ajustes"); $("aj-conocidos").focus(); });
+
+  // ---------- la hora exacta en que se ven: cuenta regresiva al segundo ----------
+  // Cuando el viaje o la cita tiene hora_exacta, se cuenta hasta ese instante (el mismo para los dos: cada uno ve la hora
+  // de su zona). Un solo temporizador, que corre únicamente mientras la cuenta se ve; nada de esto consulta la base.
+  const RECIEN = 12 * 3600000; // hasta cuándo se celebra si la app se abre después de llegar a cero
+  // Segundos enteros que faltan, hacia arriba (3, 2, 1… y en 0 ya es); nunca negativos
+  const segundosPara = (ev) => Math.max(0, Math.ceil((new Date(ev.inicio).getTime() - Date.now()) / 1000));
+  // Dentro del corazón: los días y, en las últimas 24 horas, la unidad más grande que queda
+  const enElCorazon = (s) => (s >= 86400 ? String(Math.floor(s / 86400)) : s >= 3600 ? `${Math.floor(s / 3600)} h`
+    : s >= 60 ? `${Math.floor(s / 60)} min` : `${s} s`);
+  const LUGARES = {
+    "America/Guayaquil": "Ecuador", "Pacific/Galapagos": "Galápagos", "America/Santiago": "Chile", "America/Punta_Arenas": "Magallanes",
+    "America/Coyhaique": "Aysén", "Pacific/Easter": "Rapa Nui", "America/Bogota": "Bogotá", "America/Asuncion": "Asunción",
+    "America/Sao_Paulo": "São Paulo", "America/Mexico_City": "Ciudad de México", "America/Panama": "Panamá", "America/Havana": "La Habana",
+    "America/New_York": "Nueva York", "America/Los_Angeles": "Los Ángeles", "Europe/London": "Londres", "Europe/Paris": "París", "Europe/Rome": "Roma",
+  };
+  const lugarDe = (tz) => LUGARES[tz] || nombreTz(tz.split("/").pop());
+  // ¿Los dos tienen la misma hora en ese momento? (si ya están en el mismo lugar, se dice una sola vez)
+  const mismaHora = (iso) => aWall(iso, miTz()) === aWall(iso, suTz());
+  function horasDeCadaUno(iso) {
+    if (mismaHora(iso)) return `A las ${hora(iso, miTz())} en ${lugarDe(miTz())}`;
+    const otroDia = claveDia(iso, suTz()) !== claveDia(iso, miTz()) ? ` del ${fechaCorta(iso, suTz())}` : "";
+    return `${hora(iso, miTz())} en ${lugarDe(miTz())} (tú) · ${hora(iso, suTz())}${otroDia} en ${lugarDe(suTz())} (${otro.nombre})`;
+  }
+
+  const poner = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
+  function pintarCuenta() {
+    const s = proximo && proximo.hora_exacta ? segundosPara(proximo) : 0;
+    $("cuenta-viva").hidden = !s;
+    if (!s) return;
+    const d = Math.floor(s / 86400), v = [d, Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
+    [["d", "día", "días"], ["h", "hora", "horas"], ["m", "minuto", "minutos"], ["s", "segundo", "segundos"]].forEach(([k, uno, varios], i) => {
+      poner($("cv-" + k), i ? pad(v[i]) : d.toLocaleString("es"));
+      poner($("cv-" + k + "-l"), v[i] === 1 ? uno : varios);
+    });
+    $("cv-d").parentElement.hidden = !d; // en el último día quedan horas, minutos y segundos
+  }
+  let cuentaTimer = null, cuentaVista = null; // cuentaVista: las partes de la cuenta que están en pantalla
+  // Lo que tapa el Inicio entero (dormir juntos, el foco, una sesión, un juego, el saludo del día)
+  const TAPA_INICIO = /(^|\s)(con-(noche|foco|sesion|psico|juego)|sin-scroll)(\s|$)/;
+  const seVeCuenta = () => !document.hidden && !S.home.hidden && !$("tab-inicio").hidden
+    && !TAPA_INICIO.test(document.body.className) && (!cuentaVista || cuentaVista.size > 0);
+  function programarCuenta() {
+    clearTimeout(cuentaTimer); cuentaTimer = null;
+    if (!proximo || !proximo.hora_exacta || !seVeCuenta()) return;
+    const ms = new Date(proximo.inicio).getTime() - Date.now();
+    if (ms > 0) cuentaTimer = setTimeout(ticCuenta, (ms % 1000 || 1000) + 5); // justo cuando cambia el segundo
+  }
+  function ticCuenta() {
+    if (!proximo || !proximo.hora_exacta) return;
+    const s = segundosPara(proximo);
+    // cambió lo del corazón (o llegó la hora): se repinta todo; si no, solo los números de la cuenta
+    if ((s ? enElCorazon(s) : "💞") !== ultimoNum) renderJuntos(); else { pintarCuenta(); programarCuenta(); }
+  }
+  // Se detiene y se pone al día sola: al ocultar la app o volver, al cambiar de pestaña o bajar la página, y al abrir o
+  // cerrar algo que tapa el Inicio
+  const pararCuenta = () => { clearTimeout(cuentaTimer); cuentaTimer = null; };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pararCuenta(); else ticCuenta(); });
+  window.addEventListener("pageshow", ticCuenta);
+  new MutationObserver(() => (seVeCuenta() ? ticCuenta() : pararCuenta())).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  if ("IntersectionObserver" in window) {
+    cuentaVista = new Set();
+    const ojo = new IntersectionObserver((es) => {
+      es.forEach((e) => (e.isIntersecting ? cuentaVista.add(e.target) : cuentaVista.delete(e.target)));
+      if (seVeCuenta()) ticCuenta(); else pararCuenta();
+    });
+    ["heart-num", "cuenta-viva"].forEach((x) => ojo.observe($(x)));
+  } else $("tabs").addEventListener("click", () => setTimeout(ticCuenta));
+
+  // Si mi pareja pone, cambia o quita la hora mientras tengo la app abierta
+  function avisarHora(antes, { eventType, new: ev }) {
+    if (eventType !== "UPDATE" || !antes || !proximo || ev.actualizado_por !== otro.id || ev.id !== antes.id || ev.id !== proximo.id) return;
+    if (proximo.hora_exacta && (!antes.hora_exacta || antes.inicio !== proximo.inicio)) toast(`${otro.nombre} puso la hora en que se ven: ${hora(proximo.inicio, miTz())} (tu hora) 💞`);
+    else if (antes.hora_exacta && !proximo.hora_exacta) toast(`${otro.nombre} quitó la hora exacta`);
+  }
+
+  // Ponerla, cambiarla o quitarla. La hora se escribe en la de uno de los dos lugares (se elige cuál: el pasaje de avión
+  // viene en la hora de Chile) y se guarda como instante.
+  let horaEv = null, horaTz = null, horaTocada = false;
+  function abrirHora() {
+    if (!proximo) return;
+    horaEv = proximo; horaTocada = false;
+    $("hora-ev").textContent = `${EMOJI[horaEv.tipo] || EMOJI.otro} ${horaEv.titulo}`;
+    const caja = $("hora-lugar"), zonas = miTz() === suTz() ? [] : [[miTz(), "tú"], [suTz(), otro.nombre]];
+    caja.innerHTML = "";
+    $("hora-lugar-caja").hidden = !zonas.length;
+    zonas.forEach(([tz, quien]) => {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.tz = tz;
+      b.textContent = `${lugarDe(tz)} (${quien})`;
+      b.addEventListener("click", () => ponerLugar(tz)); caja.append(b);
+    });
+    $("hora-quitar").hidden = !horaEv.hora_exacta;
+    ponerLugar(miTz());
+    $("dlg-hora").showModal();
+  }
+  function ponerLugar(tz) {
+    horaTz = tz;
+    $("hora-lugar").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tz === tz)));
+    $("hora-hora-lab").textContent = `Hora de ${lugarDe(tz)}`;
+    // sin haber escrito nada: el mismo momento, dicho en la hora de ese lugar. Lo que ya escribiste se queda como está.
+    if (!horaTocada) {
+      const w = aWall(horaEv.inicio, tz);
+      $("hora-dia").value = w.slice(0, 10); $("hora-hora").value = horaEv.hora_exacta ? w.slice(11, 16) : "";
+    }
+    previaHora();
+  }
+  const horaEscrita = () => ($("hora-dia").value && $("hora-hora").value ? `${$("hora-dia").value}T${$("hora-hora").value.slice(0, 5)}` : null);
+  // Cómo queda para cada uno, antes de guardar
+  function previaHora() {
+    const w = horaEscrita(), caja = $("hora-previa"); caja.innerHTML = "";
+    $("hora-msg").textContent = "";
+    const linea = (quien, txt) => {
+      const p = document.createElement("p"), b = document.createElement("b");
+      b.textContent = quien; p.append(b, txt); caja.append(p);
+    };
+    if (!w) { linea("", "Pon la hora y aquí ves cómo queda para cada uno."); return; }
+    const iso = aIso(w, horaTz), cuandoEs = (tz) => `${fechaCorta(iso, tz)} a las ${hora(iso, tz)}`;
+    if (mismaHora(iso)) linea("Para los dos: ", cuandoEs(miTz()));
+    else {
+      linea(`Para ti (${lugarDe(miTz())}): `, cuandoEs(miTz()));
+      linea(`Para ${otro.nombre} (${lugarDe(suTz())}): `, cuandoEs(suTz()));
+    }
+    // el cambio de hora de Chile
+    if (aWall(iso, horaTz) !== w) linea("", `Ese día en ${lugarDe(horaTz)} se adelanta el reloj y esa hora no existe: se cuenta hasta las ${hora(iso, horaTz)}.`);
+    else if (aWall(new Date(new Date(iso).getTime() + 3600000).toISOString(), horaTz) === w) linea("", `Ese día en ${lugarDe(horaTz)} se atrasa el reloj y esa hora pasa dos veces: se cuenta hasta la primera.`);
+  }
+  ["hora-dia", "hora-hora"].forEach((x) => $(x).addEventListener("input", () => { horaTocada = true; previaHora(); }));
+  async function guardarHora(cambios, dicho) {
+    const botones = [...$("f-hora").querySelectorAll("button")];
+    botones.forEach((b) => (b.disabled = true));
+    const { data, error, sinExacta } = await guardarEvento(cambios, horaEv.id);
+    botones.forEach((b) => (b.disabled = false));
+    if (error) { $("hora-msg").textContent = "No se pudo guardar. Revisa tu conexión e intenta de nuevo."; return; }
+    $("dlg-hora").close();
+    toast(!data || !data.length ? "Ese evento ya no está en el calendario" : sinExacta ? SIN_EXACTA : dicho);
+    if (!$("tab-calendario").hidden) cargarCal();
+    cargarJuntos();
+  }
+  $("f-hora").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const w = horaEscrita(); if (!w) return;
+    const inicio = aIso(w, horaTz), t = new Date(inicio).getTime(), antes = new Date(horaEv.inicio).getTime();
+    if (t <= Date.now()) { $("hora-msg").textContent = "Esa hora ya pasó. Revisa el día y la hora."; return; }
+    if (horaEv.hora_exacta && t === antes) { $("dlg-hora").close(); return; } // no cambió nada: no hay a quién avisarle
+    const cambios = { inicio, hora_exacta: true };
+    // si con la hora nueva terminaría antes de empezar, el final se corre lo mismo
+    if (horaEv.fin && new Date(horaEv.fin).getTime() < t) cambios.fin = new Date(new Date(horaEv.fin).getTime() + t - antes).toISOString();
+    guardarHora(cambios, horaEv.hora_exacta ? "Hora cambiada 💞" : "¡Empezó la cuenta regresiva! 💞");
+  });
+  $("hora-quitar").addEventListener("click", () => guardarHora({ hora_exacta: false }, "Listo, vuelven a contar los días"));
+  $("hora-cancelar").addEventListener("click", () => $("dlg-hora").close());
+  $("cuenta-poner").addEventListener("click", abrirHora);
 
   // ---------- pregunta del día ----------
   const PREGUNTAS = window.NOSOTROS_PREGUNTAS || ["¿Qué es lo que más te gusta de nosotros?"];

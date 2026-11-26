@@ -9,7 +9,7 @@ Costo: **US$0**. Supabase (base de datos, login, funciones) y Vercel (hosting) e
 - **Inicio**
   - Cada vez que uno entra, el otro recibe "te extraño".
   - **Relojes**: la hora de cada uno, con la diferencia. Se calcula sola con la zona horaria de cada perfil: Ecuador está siempre en UTC−5 y Chile en UTC−3 con su horario de verano (septiembre–abril) o UTC−4 el resto del año, así que se ve "+2 h" o "+1 h".
-  - **Cuenta regresiva**: el corazón muestra los días que faltan para el próximo *viaje* o *cita* del calendario, con una barra de cuánto de la espera ya pasó. Debajo, "Juntos hace 1 año, 3 meses…" (la fecha se pone en Ajustes) y "¡Hoy cumplen…!" en aniversarios y mesiversarios.
+  - **Cuenta regresiva**: el corazón muestra los días que faltan para el próximo *viaje* o *cita* del calendario, con una barra de cuánto de la espera ya pasó. Con **la hora exacta** (el botón de debajo, o la casilla del evento en el calendario) sale además una cuenta en vivo con días, horas, minutos y segundos, hasta el mismo instante para los dos: se escribe en la hora de uno de los dos lugares, se guarda como instante (`timestamptz`) y cada uno ve la suya, con el horario de verano de Chile ya contado. Si uno la cambia, al otro le cambia al instante; al llegar a cero lo celebra y, si el viaje se atrasa, se cambia la hora y sigue contando. El temporizador es uno solo y corre únicamente mientras la cuenta está en pantalla. Debajo, "Juntos hace 1 año, 3 meses…" (la fecha se pone en Ajustes) y "¡Hoy cumplen…!" en aniversarios y mesiversarios.
   - **Estoy libre para hablar**: el otro lo ve en vivo y recibe una push; si los dos están libres, aparece "¡Los dos están libres!". Se apaga sola a las 2 horas.
   - **Señales**: abrazo 🤗, beso 😘, pienso en ti 💭, buenos días ☀️ y buenas noches 🌙. Llegan como push con vibración y, con la app abierta, llueven emojis por la pantalla.
   - **Ánimo**: cada uno comparte cómo se siente (y una nota corta); si es triste o con estrés, la push le sugiere al otro mandar un abrazo.
@@ -68,6 +68,7 @@ supabase/schema.sql     ← tablas y seguridad (pegar en el SQL Editor; se puede
 supabase/avisos.sql     ← la base avisa a las funciones: triggers + tarea cada 5 min (editar 2 valores y pegar)
 supabase/batalla.sql    ← la batalla naval en vivo: flotas secretas, turnos y avisos (pegar después de avisos.sql y familia.sql)
 supabase/uno.sql        ← el UNO en vivo: manos secretas, el mazo, las jugadas y avisos (pegar después de avisos.sql y familia.sql)
+supabase/hora-exacta.sql ← la cuenta regresiva al segundo: la marca de hora exacta en eventos_cal (ya viene en schema.sql; se puede repetir)
 supabase/psicologo.sql  ← Tu espacio: el psicólogo personal, privado (solo psico_permitidos; se puede repetir)
 supabase/functions/
   _shared/push.ts       ← código común para enviar push
@@ -270,7 +271,7 @@ Cada vez que llega una versión nueva:
 - Uno agenda una llamada para dentro de 40 minutos: al otro le llega "X agendó: …" y a los dos, unos 30 minutos antes, "En 30 min: …".
 - Uno toca **Abrazo** 🤗: al otro le llega la push con vibración; si tenía la app abierta, llueven abrazos por la pantalla.
 - Uno escribe una carta **sellada** para dentro de 10 minutos: el otro ve "🔒 Carta sellada de X · se abre…" y, cuando llega la hora (con un margen de hasta 5 minutos), le llega "Ya puedes abrir la carta de X".
-- Agreguen el viaje que tengan planeado en **Calendario** con tipo *Viaje*: el corazón del Inicio empieza a contar los días.
+- Agreguen el viaje que tengan planeado en **Calendario** con tipo *Viaje*: el corazón del Inicio empieza a contar los días. Con **Pon la hora exacta**, cuenta hasta el segundo en los dos teléfonos.
 - **Batalla naval**: uno reta al otro desde Juegos. Al otro le llega "⚓ X te reta a una batalla naval"; cuando los dos acomodan su flota, empieza y los disparos se ven al instante en los dos teléfonos.
 - **UNO**: uno reta al otro desde Juegos y ya están repartidas las cartas. Al otro le llega "🃏 X te reta a un UNO"; cada carta jugada se ve al instante en los dos teléfonos.
 - **Con alguien del Recreo**: Juegos → UNO → en **Otros**, Eli. En su Recreo le aparece "🃏 Fernando te retó a un UNO" si lo tiene abierto; si no, toca **Avisarle por WhatsApp**. La partida se ve al instante en las dos apps.
@@ -296,6 +297,7 @@ Ajustes que ya trae (constantes al inicio de cada archivo):
 | No llegan los recordatorios / "estoy libre" no se apaga solo | `select * from cron.job_run_details order by start_time desc limit 5;` en el SQL Editor. Si no hay filas, falta el paso 6; si dice `failed`, revisa la URL y el secreto con `select * from privado.config;` |
 | Las horas de mi pareja salen mal | Cada uno revisa su zona horaria en **Ajustes** |
 | El corazón no muestra la cuenta regresiva | El encuentro debe estar en Calendario con tipo **Viaje** o **Cita** |
+| Al poner la hora exacta dice "falta actualizar la base" | Falta correr `supabase/hora-exacta.sql` (o `schema.sql` completo). El día y la hora sí quedan guardados; después, vuelve a poner la hora |
 | Error al compartir ánimo, responder o mandar una señal nueva | Falta volver a correr `schema.sql` completo (crea las tablas nuevas y amplía los tipos de `eventos`) |
 | No llega el aviso de "ya puedes abrir la carta" | Igual que los recordatorios: revisa `cron.job_run_details` (paso 6) |
 | `schema.sql` da error | Córrelo completo, de arriba a abajo; está hecho para repetirse sin borrar datos |

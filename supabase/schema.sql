@@ -139,6 +139,9 @@ create table if not exists public.eventos_cal (
   check (fin is null or fin >= inicio)
 );
 create index if not exists eventos_cal_pareja_idx on public.eventos_cal (pareja_id, inicio);
+-- ¿La hora de `inicio` es la exacta en que se ven? Con true, el Inicio cuenta hasta el segundo; con false, solo los días.
+-- (`inicio` es un instante, timestamptz: es el mismo momento para los dos y cada uno lo ve en su hora)
+alter table public.eventos_cal add column if not exists hora_exacta boolean not null default false;
 
 -- ========== SEGURIDAD (RLS) ==========
 alter table public.perfiles       enable row level security;

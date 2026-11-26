@@ -184,8 +184,8 @@ label{font-size:.8rem;color:var(--muted)}
 /* 16px: con menos, el iPhone hace zoom al tocar el campo */
 /* campos como renglón de carta: papel suave y una línea de tinta abajo, que se enciende al escribir */
 input,select,textarea{font:inherit;font-size:16px;width:100%;padding:12px 14px;border-radius:12px 12px 4px 4px;border:0;border-bottom:2px solid color-mix(in srgb,var(--accent) 32%,var(--line));background:var(--blush);color:var(--fg);transition:border-color .2s}
-input[type=date],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-height:48px;text-align:left}
-input[type=date]::-webkit-date-and-time-value,input[type=datetime-local]::-webkit-date-and-time-value{text-align:left}
+input[type=date],input[type=datetime-local],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-height:48px;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=datetime-local]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left}
 input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 input[type=checkbox]{width:22px;height:22px;padding:0;accent-color:var(--accent);flex:none}
 textarea{resize:vertical;min-height:70px;line-height:1.6;background-attachment:local;background-position:0 12px;
@@ -226,6 +226,28 @@ button[disabled]{opacity:.5}
 .cuenta-txt{font-size:1.75rem;color:var(--accent);line-height:1.05}
 .espera{width:100%;max-width:240px;height:8px;border-radius:999px;background:var(--accent-soft);overflow:hidden;margin-top:8px}
 .espera span{display:block;width:0;height:100%;background:var(--grad);border-radius:inherit;transition:width .8s ease}
+/* la cuenta regresiva al segundo: un pase de abordar con las rayas de correo aéreo arriba y los números separados
+   por líneas de recortar. Los números ocupan siempre lo mismo: al cambiar cada segundo no se mueve nada más. */
+.cuenta-viva{position:relative;display:flex;width:100%;max-width:340px;margin:8px 0 6px;padding-top:6px;overflow:hidden;
+  background:var(--papel);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 26px -22px rgba(80,20,50,.55)}
+.cuenta-viva::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:var(--aereo)}
+.cuenta-viva span{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 2px 10px}
+.cuenta-viva span+span:not([hidden]){border-left:1.5px dashed color-mix(in srgb,var(--accent) 28%,var(--line))}
+.cuenta-viva span[hidden]+span{border-left:0}
+.cuenta-viva b{font-family:var(--display);font-weight:500;font-size:1.75rem;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.cuenta-viva small{font-size:.68rem;font-weight:700;color:var(--muted)}
+.cuenta-horas{text-wrap:balance}
+button.cuenta-poner{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--accent)}
+.cuenta-poner .ico{width:16px;height:16px}
+/* poner la hora: día y hora a la par (uno debajo del otro si la pantalla es muy angosta) y cómo queda para cada uno */
+.hora-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:10px}
+.hora-campos .stack{gap:6px;min-width:0}
+.hora-campos input{min-width:0}
+#hora-quitar{min-height:44px}
+.hora-previa{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:14px;background:var(--papel);border:1px dashed color-mix(in srgb,var(--accent) 35%,var(--line));font-size:.88rem}
+.hora-previa b{font-weight:700}
+.hora-msg{font-size:.85rem;font-weight:700;color:var(--accent)}
+.hora-msg:empty{display:none}
 .fechas{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:-6px;text-align:center}
 .juntos{font-family:var(--hand);font-weight:500;font-size:1.4rem;text-align:center;line-height:1.15}
 .juntos.conocidos{font-size:1.2rem;color:var(--muted)}

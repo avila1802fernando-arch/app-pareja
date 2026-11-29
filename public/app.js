@@ -1556,12 +1556,14 @@
     const num = $("heart-num");
     num.hidden = $("cuenta").hidden = !proximo;
     pintarCuenta(); programarCuenta();
-    if (!proximo) return;
+    if (!proximo) { pintarNivel(""); return; }
     const ahora = Date.now(), ini = new Date(proximo.inicio).getTime(), exacta = !!proximo.hora_exacta;
     const seg = Math.max(0, Math.ceil((ini - ahora) / 1000));
     const dias = diasEntre(diaHoy(), claveDia(proximo.inicio, miTz()));
     // con la hora exacta, los días son los que dice la cuenta (de 24 horas); sin ella, los del calendario
     const quedan = exacta ? Math.floor(seg / 86400) : dias;
+    // el último mes y la última semana se ven más lindos (ver pintarNivel)
+    const nivel = ini <= ahora ? "" : quedan <= SEMANA ? "semana" : quedan <= MES ? "mes" : "";
     let n, txt;
     // Hitos de la espera: mensaje especial y lluvia de corazones (una vez por hito)
     const HITOS = {
@@ -1596,11 +1598,13 @@
     // cuánto de la espera ya pasó: desde que se agendó hasta que empieza
     const desdeMs = new Date(proximo.creado_en).getTime();
     const pct = ini > desdeMs ? Math.min(100, Math.max(0, Math.round(((ahora - desdeMs) / (ini - desdeMs)) * 100))) : 100;
-    $("espera").hidden = ini <= ahora;
+    // (en el último mes, en vez de la barrita va el camino)
+    $("espera").hidden = ini <= ahora || !!nivel;
     $("espera").setAttribute("aria-valuenow", pct);
     $("espera-bar").style.width = pct + "%";
     const recien = exacta && ini <= ahora && ahora - ini < RECIEN; // acaba de llegar la hora
-    $("espera-txt").textContent = ini > ahora ? `Ya pasó el ${pct}% de la espera ♥` : recien ? "Se acabó la espera ♥" : "";
+    $("espera-txt").textContent = nivel ? "" : ini > ahora ? `Ya pasó el ${pct}% de la espera ♥` : recien ? "Se acabó la espera ♥" : "";
+    pintarNivel(nivel, ini - ahora, dias);
     // la hora de cada uno y el botón para ponerla, cambiarla o, si el viaje se atrasa, volver a contar
     $("cuenta-horas").hidden = !(exacta && (ini > ahora || recien));
     $("cuenta-horas").textContent = exacta ? horasDeCadaUno(proximo.inicio) : "";
@@ -1760,6 +1764,71 @@
   $("hora-quitar").addEventListener("click", () => guardarHora({ hora_exacta: false }, "Listo, vuelven a contar los días"));
   $("hora-cancelar").addEventListener("click", () => $("dlg-hora").close());
   $("cuenta-poner").addEventListener("click", abrirHora);
+
+  // ---------- el último mes y la última semana: la cuenta se pone más linda ----------
+  // Último mes: en vez de la barrita, un camino en arco. El puntito de cada uno se acerca al corazón del medio: está en
+  // las puntas 31 días antes y llega a su lado al final, sin tocarlo, porque se tocan cuando se ven. Última semana:
+  // además, el corazón grande dorado y el calendario con los días tachados. Todo se pinta cuando se pinta la cuenta,
+  // sin temporizadores propios.
+  const MES = 30, SEMANA = 7, DIA_MS = 86400000;
+  // el arco del HTML: un pedazo de círculo con el centro abajo. s va de 0 (punta izquierda) a 1 (punta derecha), en
+  // partes iguales del largo del camino.
+  const ARCO = { cx: 150, cy: 347.27, r: 323.27, th: Math.asin(136 / 323.27) };
+  const enArco = (s) => { const a = ARCO.th * (2 * s - 1); return [ARCO.cx + ARCO.r * Math.sin(a), ARCO.cy - ARCO.r * Math.cos(a)]; };
+  const TOPE = 0.445; // hasta dónde llega cada puntito: al lado del corazón, sin taparlo
+  let rutaS = 0, rutaAnim = 0;
+  function ponerRuta(s) {
+    rutaS = s;
+    const [x1, y1] = enArco(s), [x2, y2] = enArco(1 - s), d = `${(s * 100).toFixed(2)} 100`;
+    $("ruta-yo").style.transform = `translate(${x1.toFixed(2)}px,${y1.toFixed(2)}px)`;
+    $("ruta-otro").style.transform = `translate(${x2.toFixed(2)}px,${y2.toFixed(2)}px)`;
+    $("ruta-mia").style.strokeDasharray = d; $("ruta-suya").style.strokeDasharray = d;
+  }
+  // Caminan por el arco desde donde estaban: al abrir la app, desde las puntas; después, lo que avanzaron
+  function andarRuta(s) {
+    cancelAnimationFrame(rutaAnim);
+    const desde = rutaS, t0 = performance.now(), dur = 700 + 1100 * Math.abs(s - desde);
+    if (pocoMovimiento() || Math.abs(s - desde) < 0.002) { ponerRuta(s); return; }
+    const paso = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      ponerRuta(desde + (s - desde) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) rutaAnim = requestAnimationFrame(paso);
+    };
+    rutaAnim = requestAnimationFrame(paso);
+  }
+  // nivel: "", "mes" o "semana"; falta: milisegundos hasta que se ven; dias: los que faltan según el calendario
+  function pintarNivel(nivel, falta, dias) {
+    $("cuenta").classList.toggle("nivel-mes", nivel === "mes");
+    $("cuenta").classList.toggle("nivel-semana", nivel === "semana");
+    $("heart").classList.toggle("nivel-semana", nivel === "semana");
+    $("ruta").hidden = !nivel;
+    $("ultima-semana").hidden = nivel !== "semana";
+    if (!nivel) return;
+    const lejos = miTz() !== suTz(); // si están en el mismo lugar, el lugar sobra
+    $("ruta-nombre").textContent = otro.nombre;
+    $("ruta-lugar-mio").textContent = lejos ? lugarDe(miTz()) : "";
+    $("ruta-lugar-suyo").textContent = lejos ? lugarDe(suTz()) : "";
+    andarRuta(TOPE * Math.min(1, Math.max(0, 1 - falta / ((MES + 1) * DIA_MS))));
+    if (nivel === "semana") pintarSemana(dias);
+  }
+  // La última semana en un calendario de papel: los 7 días antes (tachados los que ya pasaron, encerrado hoy) y el
+  // día en que se ven, de corazón. Se rehace solo si cambió el día.
+  let semanaHecha = "";
+  function pintarSemana(dias) {
+    const k = claveDia(proximo.inicio, miTz()), clave = `${k} ${dias}`;
+    if (clave === semanaHecha) return;
+    semanaHecha = clave;
+    const [y, m, d] = k.split("-").map(Number), lista = $("ultima-semana");
+    lista.innerHTML = "";
+    for (let antes = SEMANA; antes >= 0; antes--) {
+      const n = new Date(Date.UTC(y, m - 1, d - antes)).getUTCDate(), li = document.createElement("li");
+      const paso = antes > dias, hoy = antes === dias;
+      li.textContent = n;
+      li.className = [paso && "paso", hoy && "hoy", !antes && "dia"].filter(Boolean).join(" ");
+      li.setAttribute("aria-label", !antes ? `${n}, el día en que se ven` : paso ? `${n}, ya pasó` : hoy ? `${n}, hoy` : String(n));
+      lista.append(li);
+    }
+  }
 
   // ---------- pregunta del día ----------
   const PREGUNTAS = window.NOSOTROS_PREGUNTAS || ["¿Qué es lo que más te gusta de nosotros?"];

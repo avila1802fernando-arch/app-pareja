@@ -219,6 +219,20 @@
         </div>
         <p class="small-note" id="cuenta-ev"></p>
         <p class="small-note cuenta-horas" id="cuenta-horas" hidden></p>
+        <!-- el último mes: en vez de la barrita, el camino; el puntito de cada uno se acerca al corazón del medio -->
+        <div class="ruta" id="ruta" hidden aria-hidden="true">
+          <svg viewBox="0 0 300 66">
+            <path class="ruta-falta" d="M14 54A323.27 323.27 0 0 1 286 54" pathLength="100"/>
+            <path class="ruta-mia" id="ruta-mia" d="M14 54A323.27 323.27 0 0 1 286 54" pathLength="100"/>
+            <path class="ruta-suya" id="ruta-suya" d="M286 54A323.27 323.27 0 0 0 14 54" pathLength="100"/>
+            <path class="ruta-encuentro" transform="translate(140 14) scale(.2)" d="M50 88C30 72 10 56 10 36 10 24 19 15 30 15c8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 9 20 21 0 20-20 36-40 52Z"/>
+            <circle class="ruta-otro" id="ruta-otro" r="6.5" style="transform:translate(286px,54px)"/>
+            <circle class="ruta-yo" id="ruta-yo" r="6.5" style="transform:translate(14px,54px)"/>
+          </svg>
+          <p class="ruta-nombres"><span class="yo">Tú<small id="ruta-lugar-mio"></small></span><span class="suyo"><span id="ruta-nombre"></span><small id="ruta-lugar-suyo"></small></span></p>
+        </div>
+        <!-- la última semana: los días se van tachando hasta el día en que se ven -->
+        <ol class="ultima-semana" id="ultima-semana" aria-label="La última semana" hidden></ol>
         <div class="espera" id="espera" role="progressbar" aria-label="Cuánto falta para vernos" aria-valuemin="0" aria-valuemax="100"><span id="espera-bar"></span></div>
         <p class="small-note" id="espera-txt"></p>
         <button type="button" class="link cuenta-poner" id="cuenta-poner" hidden><svg class="ico" aria-hidden="true"><use href="#i-reloj"/></svg><span id="cuenta-poner-txt"></span></button>
@@ -514,7 +528,7 @@
         <details>
           <summary>🏠 Inicio: su rincón de cada día</summary>
           <p><b>El corazón:</b> tócalo y le mandas besitos que le aparecen volando en su pantalla. <b>Mantenlo presionado</b> y le mandas tu latido: si tiene la app abierta, su corazón late con el tuyo (en Android su teléfono vibra; el iPhone no deja que las apps web vibren, así que ahí suena un «tum-tum» suavecito si no está en silencio). Si no la tiene abierta, le llega un aviso. Si los dos lo mantienen a la vez, aparece "Sus corazones laten juntos".</p>
-          <p><b>El número dentro del corazón</b> son los días que faltan para su próximo viaje o cita del calendario. La barrita muestra cuánto de la espera ya pasó.</p>
+          <p><b>El número dentro del corazón</b> son los días que faltan para su próximo viaje o cita del calendario. La barrita muestra cuánto de la espera ya pasó. En el último mes la barrita se vuelve un camino: tu puntito y el suyo se acercan un poco cada día. En la última semana el corazón se pone dorado y los días se van tachando solos hasta el día en que se ven.</p>
           <p><b>La hora exacta:</b> debajo, toca <b>«Pon la hora exacta»</b> y sale una cuenta regresiva con días, horas, minutos y segundos. Eliges de qué lugar es la hora que escribes (la del pasaje de avión es la de donde aterriza) y cada uno ve la suya. Es la misma cuenta para los dos: si uno la cambia, al otro le cambia al instante. Se puede cambiar o quitar cuando quieran, también desde el calendario, en el viaje o la cita.</p>
           <p><b>Relojes:</b> la hora de cada uno y la diferencia. De noche aparece la luna que los dos están viendo.</p>
           <p><b>Dormir juntos 🌙:</b> cuando te vayas a dormir toca <b>«Me voy a dormir»</b> y le llega un aviso. Si los dos están acostados se ve su nochecita: los dos tapaditos, cuánto llevan durmiendo juntos y la hora de cada uno. Al despertar toca <b>«Buenos días ☀️»</b> y, si quieres, cuéntale qué soñaste. Se cuentan las noches que durmieron juntos y la racha de noches seguidas.</p>

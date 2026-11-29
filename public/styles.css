@@ -239,6 +239,59 @@ button[disabled]{opacity:.5}
 .cuenta-horas{text-wrap:balance}
 button.cuenta-poner{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--accent)}
 .cuenta-poner .ico{width:16px;height:16px}
+/* ===== El último mes y la última semana: la cuenta se pone más linda mientras más cerca están =====
+   Último mes: la barrita se vuelve un camino en arco, como la ruta de un vuelo en un mapa. El puntito de cada uno
+   (rosa tú, turquesa tu pareja, como en los juegos) avanza hacia el corazón del medio y lo ya recorrido queda pintado.
+   Última semana: aparece el dorado, que no se usa en ninguna otra parte de la cuenta. El corazón grande brilla en oro
+   y sale un calendario de papel con los días tachados a mano, hoy encerrado en un círculo y el día en que se ven de
+   corazón. */
+.ruta{width:100%;max-width:300px;margin:12px 0 0}
+.ruta svg{display:block;width:100%;height:auto;overflow:visible}
+.ruta path{fill:none;stroke-linecap:round}
+/* (los trazos usan pathLength=100: las medidas van en centésimas del camino) */
+.ruta-falta{stroke:color-mix(in srgb,var(--muted) 55%,transparent);stroke-width:1.7;stroke-dasharray:.1 2.1}
+.ruta-mia,.ruta-suya{stroke-width:2.8;stroke-dasharray:0 100}
+.ruta-mia{stroke:var(--accent)}
+.ruta-suya{stroke:var(--tinta-b)}
+.ruta circle{stroke:var(--bg);stroke-width:3}
+.ruta-yo{fill:var(--accent)}
+.ruta-otro{fill:var(--tinta-b)}
+.ruta .ruta-encuentro{fill:var(--card);stroke:var(--accent);stroke-width:7;stroke-linejoin:round}
+.cuenta.nivel-semana .ruta-encuentro{fill:var(--destello);stroke:var(--destello)}
+.ruta-nombres{display:flex;justify-content:space-between;gap:12px;margin:0;font-family:var(--hand);font-weight:600;font-size:1.3rem;line-height:1}
+.ruta-nombres>span{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.ruta-nombres .yo{color:var(--accent)}
+.ruta-nombres .suyo{color:var(--tinta-b);align-items:flex-end;text-align:right}
+.ruta-nombres small{font-family:var(--body);font-size:.7rem;font-weight:700;color:var(--muted)}
+.ruta-nombres small:empty{display:none}
+/* el calendario de la última semana, con los agujeritos del anillado arriba */
+.ultima-semana{list-style:none;margin:14px 0 2px;padding:16px 6px 8px;width:100%;max-width:320px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+  background:radial-gradient(circle,var(--bg) 2.4px,transparent 2.9px) 0 3px/20px 8px repeat-x,var(--papel);
+  border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 26px -22px rgba(80,20,50,.55)}
+.ultima-semana li{position:relative;isolation:isolate;display:grid;place-items:center;height:40px;font-family:var(--display);font-weight:500;font-size:clamp(.92rem,4.6vw,1.05rem);line-height:1;font-variant-numeric:tabular-nums;color:var(--fg)}
+/* (las marcas se miden en em: en un teléfono angosto achican junto con los números) */
+.ultima-semana li::before,.ultima-semana li::after{position:absolute;inset:0;margin:auto}
+.ultima-semana li.paso{color:var(--muted)}
+.ultima-semana li.paso::after{content:"";width:1.75em;height:.5em;transform:rotate(-28deg);background:var(--accent);opacity:.8;
+  -webkit-mask:var(--garabato) no-repeat 0 0/100% 100%;mask:var(--garabato) no-repeat 0 0/100% 100%}
+.ultima-semana li.hoy{color:var(--accent);font-weight:600}
+.ultima-semana li.hoy::before{content:"";width:2.3em;height:2.3em;z-index:-1;background:var(--accent);
+  -webkit-mask:var(--circulo-mano) no-repeat center/100% 100%;mask:var(--circulo-mano) no-repeat center/100% 100%;animation:encerrar .7s var(--resorte) .3s both}
+@keyframes encerrar{from{opacity:0;transform:rotate(-80deg) scale(.55)}to{opacity:1;transform:none}}
+.ultima-semana li.dia{color:var(--on-heart);font-weight:600}
+.ultima-semana li.dia::before{content:"";width:2.45em;height:2.45em;top:-.12em;z-index:-1;background:linear-gradient(140deg,var(--destello),var(--heart-b) 72%);
+  -webkit-mask:var(--corazon-mask) no-repeat center/contain;mask:var(--corazon-mask) no-repeat center/contain}
+/* si hoy es el día: el corazón, además, encerrado */
+.ultima-semana li.dia.hoy::after{content:"";width:2.7em;height:2.7em;background:var(--accent);
+  -webkit-mask:var(--circulo-mano) no-repeat center/100% 100%;mask:var(--circulo-mano) no-repeat center/100% 100%;animation:encerrar .7s var(--resorte) .3s both}
+/* el corazón grande en la última semana: el degradado se vuelve de oro a rosa y respira un halo dorado */
+.heart.nivel-semana{isolation:isolate;--heart-a:color-mix(in srgb,var(--destello) 72%,#f0628f)}
+.heart.nivel-semana svg{filter:drop-shadow(0 12px 22px var(--glow)) drop-shadow(0 0 12px color-mix(in srgb,var(--destello) 60%,transparent))}
+.heart.nivel-semana::before{content:"";position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--destello) 42%,transparent),color-mix(in srgb,var(--destello) 12%,transparent) 64%,transparent);
+  animation:halo 4.2s ease-in-out infinite}
+@keyframes halo{0%,100%{opacity:.5;transform:scale(.9)}50%{opacity:1;transform:scale(1.04)}}
+@media (prefers-reduced-motion:reduce){.heart.nivel-semana::before,.ultima-semana li.hoy::before,.ultima-semana li.dia.hoy::after{animation:none}}
 /* poner la hora: día y hora a la par (uno debajo del otro si la pantalla es muy angosta) y cómo queda para cada uno */
 .hora-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:10px}
 .hora-campos .stack{gap:6px;min-width:0}

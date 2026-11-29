@@ -23,6 +23,8 @@ const TOPE_DIARIO = 120;          // respuestas de Claude por persona en 24 h: u
 const SESIONES_QUE_RECUERDA = 10; // resúmenes de tus sesiones anteriores que Claude lee en cada sesión
 const PAREJA_QUE_LEE = 4;         // resúmenes de sus sesiones de pareja, como contexto
 const TURNO_COLGADO_MS = 120_000; // igual que en psico_tomar_turno (psicologo.sql)
+const DIAS_DE_DIARIO = 21;        // lo que anotó en «¿Cómo estás hoy?» en las últimas tres semanas
+const REVISIONES_POR_TIPO = 6;    // las últimas revisiones de cada cuestionario (unos tres meses)
 // Si Claude rechaza algo por sus reglas de seguridad, Anthropic lo reintenta solo con otro modelo
 const RESPALDO = { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const };
 
@@ -39,10 +41,13 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
 
 type Sesion = { id: string; usuario_id: string; numero: number; estado: string; pensando_desde: string | null; creado_en: string };
 type Mensaje = { id: number; de_claude: boolean; texto: string; creado_en: string };
-type Anterior = { numero: number; tema: string | null; tarea: string | null; resumen: ResumenPsico | null; cerrada_en: string | null };
+type Anterior = { numero: number; tema: string | null; tarea: string | null; tarea_estado: string | null; resumen: ResumenPsico | null; cerrada_en: string | null };
+type Dia = { dia: string; animo: number; emociones: string[]; nota: string | null };
+type Revision = { tipo: "phq9" | "gad7" | "who5"; respuestas: number[]; puntaje: number; creado_en: string };
 type DePareja = { numero: number; tema: string | null; acuerdo: string | null; ejercicio: string | null; resumen: Record<string, unknown> | null; cerrada_en: string | null };
 type Datos = {
   sesion: Sesion; mensajes: Mensaje[]; anteriores: Anterior[]; formulacion: Formulacion | null;
+  diario: Dia[]; revisiones: Revision[]; plan: Record<string, string> | null;
   yo: { nombre: string; tz: string | null; trato: Trato };
   pareja: { nombre: string; tz: string | null; desde: string | null; conocidos: string | null; sesiones: DePareja[]; encuentro: { titulo: string; tipo: string; inicio: string } | null } | null;
 };
@@ -199,14 +204,20 @@ async function cargar(sesionId: string, trato: Trato): Promise<Datos> {
     .select("id, usuario_id, numero, estado, pensando_desde, creado_en").eq("id", sesionId).maybeSingle();
   if (!sesion) throw new Aviso("no_existe");
   const yo = sesion.usuario_id as string;
-  const [mensajes, anteriores, perfil, formulacion, pareja] = await Promise.all([
+  const desde = new Date(Date.parse(sesion.creado_en) - DIAS_DE_DIARIO * 86_400_000).toISOString().slice(0, 10);
+  const [mensajes, anteriores, perfil, formulacion, pareja, diario, revisiones, plan] = await Promise.all([
     admin.from("psico_mensajes").select("id, de_claude, texto, creado_en").eq("sesion_id", sesionId).order("id").limit(1000),
-    admin.from("psico_sesiones").select("numero, tema, tarea, resumen, cerrada_en")
+    admin.from("psico_sesiones").select("numero, tema, tarea, tarea_estado, resumen, cerrada_en")
       .eq("usuario_id", yo).eq("estado", "cerrada").lt("numero", sesion.numero)
       .order("numero", { ascending: false }).limit(SESIONES_QUE_RECUERDA),
     admin.from("perfiles").select("nombre, tz").eq("id", yo).maybeSingle(),
     admin.from("psico_perfil").select("formulacion").eq("usuario_id", yo).maybeSingle(),
     admin.from("parejas").select("id, usuario_a, usuario_b, desde, conocidos").or(`usuario_a.eq.${yo},usuario_b.eq.${yo}`).limit(1).maybeSingle(),
+    // lo que anotó entre sesiones (si esto falla, se sigue sin eso: la conversación es lo importante)
+    admin.from("psico_diario").select("dia, animo, emociones, nota").eq("usuario_id", yo).gte("dia", desde).order("dia").limit(DIAS_DE_DIARIO + 2),
+    admin.from("psico_cuestionarios").select("tipo, respuestas, puntaje, creado_en").eq("usuario_id", yo)
+      .order("creado_en", { ascending: false }).limit(REVISIONES_POR_TIPO * 3),
+    admin.from("psico_plan").select("plan").eq("usuario_id", yo).maybeSingle(),
   ]);
   // sin la conversación completa Claude volvería a saludar o contestaría a medias: mejor no contestar
   if (mensajes.error || anteriores.error || perfil.error || formulacion.error) throw new Error("no se pudieron leer los datos de la sesión");
@@ -234,6 +245,9 @@ async function cargar(sesionId: string, trato: Trato): Promise<Datos> {
     mensajes: (mensajes.data ?? []) as Mensaje[],
     anteriores: ((anteriores.data ?? []) as Anterior[]).reverse(),
     formulacion: (formulacion.data?.formulacion ?? null) as Formulacion | null,
+    diario: (diario.data ?? []) as Dia[],
+    revisiones: ((revisiones.data ?? []) as Revision[]).reverse(),
+    plan: (plan.data?.plan ?? null) as Record<string, string> | null,
     yo: { nombre: perfil.data?.nombre ?? "", tz: perfil.data?.tz ?? null, trato },
     pareja: deLaPareja,
   };
@@ -301,9 +315,12 @@ function contexto(d: Datos): string {
     campo("Lo que se dio cuenta", r?.descubriste);
     campo("Herramienta", r?.herramienta);
     campo("Tarea", a.tarea ?? r?.tarea);
+    if (a.tarea_estado) campo("Cómo le fue con la tarea (lo marcó en la app)", ESTADO_TAREA[a.tarea_estado] ?? null);
     campo("Quedó para la próxima", r?.proxima);
     l.push("");
   }
+
+  l.push(...entreSesiones(d), "");
 
   if (pareja && pareja.sesiones.length) {
     l.push("# Sus últimas sesiones de pareja (las leen los dos; las modera otro Claude, neutral)", "");
@@ -324,6 +341,62 @@ function contexto(d: Datos): string {
     }
   }
   return l.join("\n").trim();
+}
+
+// ---------- lo que anotó entre sesiones ----------
+const ESTADO_TAREA: Record<string, string> = { hecha: "la hizo", a_medias: "la hizo a medias", pendiente: "todavía no la hace" };
+const CUESTIONARIOS: Record<Revision["tipo"], { nombre: string; tramos: [number, string][] }> = {
+  phq9: { nombre: "PHQ-9, ánimo (0 a 27)", tramos: [[4, "mínimo"], [9, "leve"], [14, "moderado"], [19, "moderadamente severo"], [27, "severo"]] },
+  gad7: { nombre: "GAD-7, ansiedad (0 a 21)", tramos: [[4, "mínima"], [9, "leve"], [14, "moderada"], [21, "severa"]] },
+  who5: { nombre: "WHO-5, bienestar (0 a 100; más es mejor)", tramos: [[28, "muy bajo"], [50, "bajo"], [100, "bueno"]] },
+};
+const FRECUENCIA = ["ningún día", "varios días", "más de la mitad de los días", "casi todos los días"];
+const PARTES_PLAN: [string, string][] = [
+  ["senales", "Señales de alerta"], ["calmarme", "Lo que lo calma por su cuenta"], ["distraerme", "Personas y lugares para distraerse"],
+  ["pedir_ayuda", "A quién pedir ayuda"], ["profesionales", "Profesionales y líneas de ayuda"], ["entorno", "Cómo hacer su entorno más seguro"],
+  ["razones", "Sus razones para vivir"],
+];
+const tramo = (t: Revision["tipo"], n: number) => CUESTIONARIOS[t].tramos.find(([hasta]) => n <= hasta)?.[1] ?? "";
+const fechaDia = (dia: string, conDia = false) => fecha(`${dia}T12:00:00Z`, "UTC", conDia);
+function hoyEn(iso: string, tz: string | null): string {
+  try { return new Date(iso).toLocaleDateString("en-CA", { timeZone: tz ?? "UTC" }); }
+  catch { return new Date(iso).toISOString().slice(0, 10); }
+}
+
+function entreSesiones(d: Datos): string[] {
+  const { yo } = d;
+  const l: string[] = ["# Lo que ha anotado entre sesiones (en las herramientas de Tu espacio)", ""];
+  const hoy = hoyEn(d.sesion.creado_en, yo.tz);
+  l.push("## Cómo ha estado cada día (ánimo del 0 al 10)");
+  if (!d.diario.length) l.push(`No anotó nada en las últimas ${DIAS_DE_DIARIO / 7} semanas.`);
+  for (const x of d.diario) {
+    const partes = [`${x.animo}/10`];
+    if (x.emociones?.length) partes.push(x.emociones.join(", "));
+    if (x.nota && x.nota.trim()) partes.push(`«${x.nota.trim()}»`);
+    l.push(`- ${x.dia === hoy ? "Hoy" : fechaDia(x.dia, true)}: ${partes.join(" · ")}`);
+  }
+  if (d.diario.length >= 3) {
+    const prom = d.diario.reduce((a, x) => a + x.animo, 0) / d.diario.length;
+    l.push(`(Promedio de esos ${d.diario.length} días: ${prom.toFixed(1).replace(".", ",")})`);
+  }
+
+  l.push("", "## La revisión de cada dos semanas");
+  if (!d.revisiones.length) l.push("Todavía no ha hecho ninguna.");
+  for (const tipo of ["phq9", "gad7", "who5"] as const) {
+    const de = d.revisiones.filter((r) => r.tipo === tipo).slice(-REVISIONES_POR_TIPO);
+    if (!de.length) continue;
+    l.push(`- ${CUESTIONARIOS[tipo].nombre}: ${de.map((r) => `${r.puntaje} (${tramo(tipo, r.puntaje)}) el ${fecha(r.creado_en, yo.tz)}`).join(" → ")}`);
+  }
+  const ultimaPhq = d.revisiones.filter((r) => r.tipo === "phq9").at(-1);
+  if (ultimaPhq && (ultimaPhq.respuestas?.[8] ?? 0) > 0) {
+    l.push(`- ⚠️ En su último PHQ-9 (el ${fecha(ultimaPhq.creado_en, yo.tz)}) marcó «${FRECUENCIA[ultimaPhq.respuestas[8]] ?? "algunos días"}» en la pregunta 9: pensamientos de que estaría mejor muerto o de hacerse daño de alguna manera. Pregúntale por eso con calma en esta sesión (ver Seguridad).`);
+  }
+
+  l.push("", "## Su plan de seguridad");
+  const conTexto = d.plan ? PARTES_PLAN.filter(([k]) => typeof d.plan![k] === "string" && d.plan![k].trim()) : [];
+  if (!conTexto.length) l.push("No ha escrito uno.");
+  for (const [k, titulo] of conTexto) l.push(`${titulo}: ${d.plan![k].trim()}`);
+  return l;
 }
 
 function sistema(d: Datos): Anthropic.Beta.BetaTextBlockParam[] {

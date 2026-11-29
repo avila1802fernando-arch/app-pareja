@@ -1,9 +1,11 @@
 // Tu espacio 🌿
 // Un psicólogo personal con Claude, en sesiones individuales. Solo aparece en la cuenta que lo tiene
 // (psico_permitidos en supabase/psicologo.sql; hoy, Fernando): en cualquier otra cuenta este archivo no arma nada.
-// Lo que se escribe aquí lo lee solo esa persona (y Claude): la base no deja que nadie más lo lea, no hay avisos ni
-// notificaciones, y el moderador de las sesiones de pareja no lo lee. Al terminar, Claude deja un resumen y pone al
-// día lo que entiende de ti (psico_perfil), que vuelve a leer en la sesión siguiente.
+// Lo que se escribe aquí lo lee solo esa persona (y Claude): la base no deja que nadie más lo lea, no hay avisos para
+// la pareja (solo, si la persona lo activa, un recordatorio diario a sus propios teléfonos que no dice de qué se trata),
+// y el moderador de las sesiones de pareja no lo lee. Al terminar, Claude deja un resumen y pone al día lo que entiende
+// de ti (psico_perfil), que vuelve a leer en la sesión siguiente. Las herramientas entre sesiones (¿cómo estás hoy?,
+// la revisión, tu avance y tu plan de seguridad) están en seguimiento.js: se cuelgan de este cuaderno con "psico:montado".
 // Lo de Claude lo escribe la función de Supabase `psicologo`, que guarda la llave de Anthropic: nunca llega al
 // teléfono. La conversación usa las piezas de las sesiones de pareja (sesion.css) con su propia tinta (psicologo.css).
 // app.js deja lo que hace falta en window.nosotros y avisa con "nosotros:dentro".
@@ -104,7 +106,8 @@
           <p class="pc-solo">Solo tú lo ves</p>
         </div>
         <p class="pc-sub"></p>
-        <div class="pc-tarea" hidden><p class="pt-titulo">Tu tarea de esta semana</p><p class="pt-texto"></p></div>
+        <div class="pc-tarea" hidden><p class="pt-titulo">Tu tarea de esta semana</p><p class="pt-texto"></p>
+          <div class="pt-marcar" role="group" aria-label="¿Cómo vas con la tarea?"><span>¿Cómo vas?</span><button type="button" data-e="hecha">La hice</button><button type="button" data-e="a_medias">A medias</button><button type="button" data-e="pendiente">Todavía no</button></div></div>
         <div class="pc-botones">
           <button type="button" class="pc-empezar"></button>
           <div class="pc-links"><button type="button" class="link pc-anteriores"></button><button type="button" class="link pc-entiende">Lo que Claude entiende de ti</button></div>
@@ -113,12 +116,13 @@
       </div>`;
     const q = (s) => card.querySelector(s);
     Object.assign(el, {
-      card, cTitulo: q(".pc-titulo"), cSub: q(".pc-sub"), tarea: q(".pc-tarea"), tTexto: q(".pt-texto"),
+      card, cTitulo: q(".pc-titulo"), cSub: q(".pc-sub"), tarea: q(".pc-tarea"), tTexto: q(".pt-texto"), tMarcar: q(".pt-marcar"),
       empezar: q(".pc-empezar"), anteriores: q(".pc-anteriores"), entiende: q(".pc-entiende"),
     });
     el.empezar.addEventListener("click", () => { const a = abierta(); if (a) abrirVista(a.id); else empezar(el.empezar); });
     el.anteriores.addEventListener("click", abrirHistorial);
     el.entiende.addEventListener("click", abrirPerfil);
+    el.tMarcar.addEventListener("click", (e) => { const b = e.target.closest("button[data-e]"); if (b) marcarTarea(b.dataset.e); });
     // en el Inicio, después de los botones de siempre y antes de "Últimas señales"
     const log = document.querySelector("#tab-inicio .log");
     if (log) log.before(card); else document.getElementById("tab-inicio").append(card);
@@ -232,7 +236,7 @@
 
     const borrar = dlg("dlg-psico-borrar", `
       <h2 id="dlg-psico-borrar-t">¿Borrar todo tu espacio?</h2>
-      <p class="small-note">Se borran todas tus sesiones, todo lo que hablaste y lo que Claude entiende de ti. No se puede deshacer.</p>
+      <p class="small-note">Se borran todas tus sesiones, todo lo que hablaste, lo que Claude entiende de ti y lo que anotaste (cómo estabas cada día, tus revisiones y tu plan de seguridad). No se puede deshacer.</p>
       <button type="button" class="pb-ok">Sí, borrar todo</button>
       <button type="button" class="link pb-no">Cancelar</button>`);
     el.borrar = borrar;
@@ -261,7 +265,10 @@
     poner(el.cTitulo, titulo); poner(el.cSub, sub); poner(el.empezar, accion);
     const tarea = !a && ult && ult.tarea;
     el.tarea.hidden = !tarea;
-    if (tarea) poner(el.tTexto, ult.tarea);
+    if (tarea) {
+      poner(el.tTexto, ult.tarea);
+      el.tMarcar.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(ult.tarea_estado === b.dataset.e)));
+    }
     el.anteriores.hidden = !c.length;
     poner(el.anteriores, c.length === 1 ? "Tu sesión anterior" : `Tus sesiones (${c.length})`);
     el.entiende.hidden = !perfil;
@@ -548,6 +555,19 @@
     el.pf.showModal();
   }
 
+  // Cómo va la tarea de la última sesión (tocar la que ya está marcada la desmarca). El psicólogo lo lee al empezar.
+  async function marcarTarea(estado) {
+    const ult = cerradas()[0];
+    if (!ult || !ult.tarea) return;
+    const nuevo = ult.tarea_estado === estado ? null : estado;
+    const { data, error } = await X.sb.rpc("psico_marcar_tarea", { p_sesion: ult.id, p_estado: nuevo });
+    if (error || !data || !data.id) { X.toast("No se pudo guardar. Revisa tu conexión e intenta otra vez."); return; }
+    aplicarSesion(data);
+    if (nuevo === "hecha") { X.toast("¡Bien! Cuéntale a tu psicólogo qué notaste 🌿"); X.vibrar([30, 40, 60]); }
+    else if (nuevo === "a_medias") X.toast("Anotado. A medias también cuenta: en tu sesión ven qué se puso en el camino");
+    else if (nuevo === "pendiente") X.toast("Anotado, sin culpa. Todavía queda semana");
+  }
+
   async function borrarTodo() {
     const b = el.borrar.querySelector(".pb-ok");
     b.disabled = true;
@@ -559,6 +579,7 @@
     if (el && !el.v.hidden) ocultarVista();
     sesiones = []; perfil = null; mensajes = [];
     pintarCard();
+    window.dispatchEvent(new Event("psico:borrado"));
     X.toast("Listo: tu espacio quedó vacío 🌿");
   }
 
@@ -838,6 +859,9 @@
     if (error || data !== true) { iniciado = false; return; }
     montar();
     if (!el) return;
+    // las herramientas entre sesiones (seguimiento.js) se cuelgan de este cuaderno
+    window.tuEspacio = { card: el.card };
+    window.dispatchEvent(new CustomEvent("psico:montado", { detail: { card: el.card } }));
     if (Voz) try { Voz.getVoices(); } catch (e) {} // (Chrome carga las voces de a poco: que vayan llegando)
     await Promise.all([cargar(), cargarPerfil()]);
   }

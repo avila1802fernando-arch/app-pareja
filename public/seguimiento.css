@@ -1,0 +1,152 @@
+/* Seguimiento 🌿🌡️ (seguimiento.js): las herramientas de Tu espacio y el termómetro de la relación.
+   En Tu espacio todo va con la tinta verde azulada del cuaderno (.psico, psicologo.css); el termómetro, con la de la
+   pareja. Los gráficos: líneas de 2px, puntos con anillo del color de fondo, grilla apenas visible y el texto siempre
+   con la tinta de siempre (nunca con el color de la serie). */
+
+/* ---- en el cuaderno: cuatro fichas de papel ---- */
+.pc-herr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 0}
+.pc-tapa button.ph-ficha{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:84px;padding:10px 11px 10px;
+  border-radius:3px;text-align:left;font-size:.84rem;line-height:1.2;letter-spacing:0;background:#fbf7ee;color:#1f2e2c;
+  box-shadow:inset 0 0 0 3px #fbf7ee,inset 0 0 0 4px rgba(31,92,85,.28),0 2px 0 rgba(0,0,0,.2)}
+.ph-ficha svg{width:22px;height:22px;color:#2f7d74}
+.ph-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ph-txt b{font-weight:800}
+.ph-txt small{font-size:.74rem;font-weight:600;color:#55706b}
+/* lo que está pendiente se marca con un punto de tinta; lo hecho, con la ficha un poco más verde */
+.ph-ficha.toca .ph-txt small{color:#1f5c55}
+.ph-ficha.toca .ph-txt small::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:#2f7d74;vertical-align:1px}
+.pc-tapa button.ph-ficha.hecho{background:#eef5f1;box-shadow:inset 0 0 0 3px #eef5f1,inset 0 0 0 4px rgba(31,92,85,.4),0 2px 0 rgba(0,0,0,.2)}
+@media (prefers-color-scheme:dark){
+  .pc-tapa button.ph-ficha{background:#e4ddcd;box-shadow:inset 0 0 0 3px #e4ddcd,inset 0 0 0 4px rgba(31,92,85,.35),0 2px 0 rgba(0,0,0,.35)}
+  .pc-tapa button.ph-ficha.hecho{background:#d6dfd4;box-shadow:inset 0 0 0 3px #d6dfd4,inset 0 0 0 4px rgba(31,92,85,.45),0 2px 0 rgba(0,0,0,.35)}
+}
+
+/* ---- la tarea: ¿cómo vas? (tres sellitos en la hoja) ---- */
+.pt-marcar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.pt-marcar span{flex-basis:100%;font-family:var(--hand);font-size:1.15em;font-weight:700;line-height:1.1;color:#2f7d74}
+.pc-tapa .pt-marcar button{min-height:36px;padding:5px 11px;border-radius:999px;font-size:.78rem;letter-spacing:0;background:transparent;color:#1f5c55;
+  box-shadow:inset 0 0 0 1.5px rgba(47,125,116,.55)}
+.pc-tapa .pt-marcar button[aria-pressed="true"]{background:#2f7d74;color:#fff;box-shadow:none}
+.pc-tapa .pt-marcar button:focus-visible{outline-color:#2f7d74}
+
+/* ---- las ventanas ---- */
+.sg .stack,.tm-dlg .stack{gap:12px}
+.sg h2,.tm-dlg h2,.sg h3,.tm-dlg h3{margin:0}
+.sg h3,.tm-dlg h3{font-family:var(--display);font-weight:500;font-size:1.12rem;line-height:1.3}
+.sg p,.tm-dlg p{margin:0}
+.sg fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.sg legend{padding:0;margin-bottom:8px;font-size:.8rem;color:var(--muted);font-weight:700}
+.sg legend small{font-weight:600}
+.sg-campo{display:flex;flex-direction:column;gap:6px}
+.sg-campo>span{font-size:.8rem;color:var(--muted);font-weight:700}
+
+/* ¿cómo estás hoy?: la escala del 0 al 10 y las emociones (radios y casillas de verdad, con cara de botón) */
+.hd-escala{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:3px}
+.hd-n,.sg-chip{position:relative;cursor:pointer}
+.hd-n input,.sg-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.hd-n span{display:grid;place-items:center;height:44px;border-radius:10px;background:var(--blush);border:1.5px solid var(--line);font-weight:800;font-size:.92rem;
+  font-variant-numeric:tabular-nums;transition:background var(--t-rapido),color var(--t-rapido),border-color var(--t-rapido)}
+.hd-n input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.hd-n input:focus-visible+span,.sg-chip input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.hd-extremos{display:flex;justify-content:space-between;font-size:.74rem;color:var(--muted);font-weight:700}
+.sg-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sg-chip span{display:inline-flex;align-items:center;min-height:38px;padding:6px 13px;border-radius:999px;background:var(--blush);border:1.5px solid var(--line);font-size:.86rem;font-weight:700}
+.sg-chip input:checked+span{background:var(--accent-soft);border-color:var(--accent);color:var(--fg)}
+.sg-chip input:checked+span::before{content:"✓";margin-right:5px;color:var(--accent)}
+.hd-rec{display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px dashed var(--line)}
+
+/* la revisión y el termómetro: de a una pregunta, con su barrita de avance */
+.rv-barra{height:6px;border-radius:999px;background:var(--blush);overflow:hidden}
+.rv-barra span{display:block;height:100%;width:0;border-radius:inherit;background:var(--accent);transition:width var(--t-medio) var(--salida)}
+.rv-cuenta{font-size:.76rem;font-weight:700;color:var(--muted)}
+.rv-tallo{font-size:.9rem;color:var(--muted)}
+.rv-texto{outline:none}
+.rv-opciones{display:flex;flex-direction:column;gap:7px}
+.sg button.rv-op,.tm-dlg button.rv-op{width:100%;min-height:48px;padding:11px 14px;text-align:left;font-size:.95rem;letter-spacing:0;
+  background:var(--blush);color:var(--fg);border:1.5px solid var(--line);box-shadow:none}
+.sg button.rv-op[aria-pressed="true"],.tm-dlg button.rv-op[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+@media (hover:hover){.sg button.rv-op:hover,.tm-dlg button.rv-op:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}}
+.rv-intro,.rv-preg,.rv-alerta,.rv-fin,.tm-intro,.tm-preg,.tm-fin{display:flex;flex-direction:column;gap:12px}
+.rv-intro[hidden],.rv-preg[hidden],.rv-alerta[hidden],.rv-fin[hidden],.tm-intro[hidden],.tm-preg[hidden],.tm-fin[hidden]{display:none}
+.rv-fin h3,.tm-fin h3,.rv-alerta h3{outline:none}
+.rv-resultados{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.rv-resultados li{padding:12px 14px;border-radius:14px;background:var(--papel);border:1px solid var(--line)}
+.rv-r-cab{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rv-r-cab b{flex:1 1 auto;font-size:.95rem}
+.rv-r-n{font-family:var(--display);font-size:1.6rem;line-height:1;font-variant-numeric:tabular-nums}
+.rv-r-cab small{font-size:.8rem;color:var(--muted);font-weight:700}
+.rv-resultados .small-note{margin-top:4px}
+
+/* si marcó la pregunta 9, y arriba del plan de seguridad: los teléfonos de ayuda */
+.rv-alerta{padding:16px;border-radius:16px;background:color-mix(in srgb,#b3261e 6%,var(--card));border:1.5px solid color-mix(in srgb,#b3261e 30%,var(--line))}
+.sg-lineas{display:flex;flex-direction:column;gap:6px}
+.sg-lineas ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sg-lineas li{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sg-lineas-t,.sg-pais{font-size:.8rem;font-weight:800;color:var(--fg)}
+.sg-pais{margin-top:4px;color:var(--muted)}
+.sg-tel{font-family:var(--display);font-size:1.25rem;font-weight:600;color:var(--fg);text-decoration-thickness:1.5px;text-underline-offset:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sg-lineas li span{font-size:.84rem;color:var(--muted)}
+.pl-crisis{padding:14px 16px;border-radius:16px;background:color-mix(in srgb,#b3261e 5%,var(--card));border:1.5px solid color-mix(in srgb,#b3261e 25%,var(--line))}
+
+/* el plan: siete pasos numerados, escritos a mano */
+.pl-form{display:flex;flex-direction:column;gap:14px}
+.pl-paso{display:flex;flex-direction:column;gap:6px}
+.pl-t{display:flex;align-items:center;gap:8px;font-family:var(--hand);font-size:1.3rem;font-weight:700;line-height:1.1;color:var(--fg)}
+.pl-num{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-family:var(--body);font-size:.78rem}
+.pl-form textarea{resize:vertical;min-height:64px;line-height:1.45}
+.pl-fecha:empty{display:none}
+
+/* tu avance */
+.av-lista{display:flex;flex-direction:column;gap:20px}
+.av-sec{display:flex;flex-direction:column;gap:6px}
+.av-sec+.av-sec{padding-top:16px;border-top:1px dashed var(--line)}
+.av-vacio{font-size:.9rem;color:var(--muted)}
+.av-vacio button.link{min-height:0;padding:0;font-size:.9rem;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.av-dato{font-size:.84rem;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ---- el gráfico ---- */
+.gf{position:relative;margin:4px 0 0;--gf-c:var(--accent)}
+.gf svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;border-radius:6px}
+/* (en Tu espacio, psicologo.css le pone trazo a todos los dibujos: aquí cada marca dice el suyo) */
+.gf svg.gf-lienzo{fill:none;stroke:none;stroke-width:0}
+.gf svg:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.gf-grilla{stroke:color-mix(in srgb,var(--fg) 9%,transparent);stroke-width:1;shape-rendering:crispEdges}
+.gf-umbral{stroke:color-mix(in srgb,var(--fg) 24%,transparent);stroke-width:1;shape-rendering:crispEdges}
+.gf-umbral-t{fill:var(--muted);font-size:9.5px;font-weight:700;font-family:var(--body)}
+.gf-eje{fill:var(--muted);font-size:10px;font-family:var(--body);font-variant-numeric:tabular-nums}
+.gf-final{fill:var(--fg);font-size:11px;font-weight:800;font-family:var(--body);font-variant-numeric:tabular-nums}
+.gf-serie{--c:var(--gf-c)}
+.gf-linea{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.gf-area{fill:var(--c);opacity:.1}
+.gf-punto{fill:var(--c);stroke:var(--card);stroke-width:2}
+.gf-cruz{stroke:var(--muted);stroke-width:1;shape-rendering:crispEdges}
+.gf-marca{fill:var(--card);stroke:var(--gf-c);stroke-width:2.5}
+.gf-marca.gf-yo{stroke:var(--gf-yo)}
+.gf-marca.gf-otro{stroke:var(--gf-otro)}
+.gf-tip{position:absolute;transform:translate(-50%,calc(-100% - 12px));display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:10px;
+  background:var(--fg);color:var(--card);font-size:.76rem;line-height:1.25;white-space:nowrap;pointer-events:none;box-shadow:0 8px 20px -10px rgba(0,0,0,.6)}
+.gf-tip[hidden]{display:none}
+.gf-tip strong{font-size:.98rem;font-variant-numeric:tabular-nums}
+.gf-tabla{margin-top:6px}
+.gf-tabla summary{cursor:pointer;font-size:.8rem;font-weight:700;color:var(--muted);min-height:36px;display:flex;align-items:center}
+.gf-tabla table{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
+.gf-tabla th{text-align:left;font-size:.74rem;color:var(--muted);font-weight:700;padding:4px 6px;border-bottom:1px solid var(--line)}
+.gf-tabla td{padding:5px 6px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.gf-leyenda{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.84rem;font-weight:700}
+.gf-leyenda li{display:flex;align-items:center;gap:7px}
+.gf-leyenda i{display:block;width:16px;height:2.5px;border-radius:2px;background:var(--c)}
+
+/* los dos colores del termómetro (uno de cada uno, revisados para que se distingan también con daltonismo) */
+:root{--gf-yo:#c9325c;--gf-otro:#0089a0}
+@media (prefers-color-scheme:dark){:root{--gf-yo:#e2557f;--gf-otro:#22a6c0}}
+.gf-yo{--c:var(--gf-yo)}
+.gf-otro{--c:var(--gf-otro)}
+
+/* ---- el termómetro, en el sobre de las sesiones de pareja ---- */
+.tm{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px 10px;align-items:start;margin-top:4px;padding-top:14px;border-top:1.5px dashed color-mix(in srgb,var(--accent) 30%,var(--line))}
+.tm-ico svg{width:28px;height:28px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tm-titulo{margin:0;font-family:var(--hand);font-size:1.3rem;font-weight:700;line-height:1.05;color:var(--accent)}
+.tm-sub{margin:3px 0 0;font-size:.84rem;line-height:1.4;color:var(--muted)}
+.tm-botones{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.tm-botones button.ghost{padding:9px 16px}
+.tm-botones button.link{padding:4px 6px}

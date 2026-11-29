@@ -21,6 +21,7 @@ const ESPERA_MS = 2500;            // si escriben dos mensajes seguidos, Claude 
 const TOPE_DIARIO = 150;           // respuestas de Claude por pareja en 24 h: un techo para el gasto
 const SESIONES_QUE_RECUERDA = 8;   // resúmenes anteriores que Claude lee en cada sesión
 const TURNO_COLGADO_MS = 120_000;  // igual que en sesion_tomar_turno (schema.sql)
+const TERMOMETROS_POR_PERSONA = 4; // sus últimas respuestas al termómetro de la relación (termometro.sql)
 // Si Claude rechaza algo por sus reglas de seguridad, Anthropic lo reintenta solo con otro modelo
 const RESPALDO = { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const };
 
@@ -44,6 +45,7 @@ type Datos = {
   sesion: Sesion; mensajes: Mensaje[]; perfiles: Perfil[]; anteriores: Anterior[];
   pareja: { desde: string | null; conocidos: string | null };
   encuentro: { titulo: string; tipo: string; inicio: string } | null;
+  termometro: { usuario_id: string; puntaje: number; creado_en: string }[];
 };
 type Turno = Anthropic.Beta.BetaMessageParam;
 
@@ -205,11 +207,14 @@ async function cargar(sesionId: string): Promise<Datos> {
   // sin la conversación completa Claude volvería a saludar o contestaría a medias: mejor no contestar
   if (pareja.error || mensajes.error || anteriores.error) throw new Error("no se pudieron leer los datos de la sesión");
   const ids = [pareja.data.usuario_a, pareja.data.usuario_b].filter(Boolean) as string[];
-  const [perfiles, encuentro] = await Promise.all([
+  const [perfiles, encuentro, termometro] = await Promise.all([
     admin.from("perfiles").select("id, nombre, tz").in("id", ids),
     // lo próximo para verse, contado desde que empezó la sesión (así el texto no cambia en cada mensaje y se aprovecha la caché)
     admin.from("eventos_cal").select("titulo, tipo, inicio").eq("pareja_id", sesion.pareja_id)
       .in("tipo", ["viaje", "cita"]).gt("inicio", sesion.creado_en).order("inicio").limit(1).maybeSingle(),
+    // el termómetro de la relación (si falla, se sigue sin él)
+    admin.from("termometro").select("usuario_id, puntaje, creado_en").eq("pareja_id", sesion.pareja_id)
+      .order("creado_en", { ascending: false }).limit(TERMOMETROS_POR_PERSONA * 2 + 4),
   ]);
   return {
     sesion: sesion as Sesion,
@@ -218,6 +223,7 @@ async function cargar(sesionId: string): Promise<Datos> {
     anteriores: ((anteriores.data ?? []) as Anterior[]).reverse(),
     pareja: { desde: pareja.data.desde, conocidos: pareja.data.conocidos },
     encuentro: encuentro.data ?? null,
+    termometro: ((termometro.data ?? []) as Datos["termometro"]).reverse(),
   };
 }
 
@@ -255,7 +261,18 @@ function contexto(d: Datos): string {
     const dias = Math.ceil((Date.parse(encuentro.inicio) - Date.parse(sesion.creado_en)) / 86_400_000);
     l.push(`- Lo próximo que tienen en el calendario para verse: «${encuentro.titulo}» (${encuentro.tipo}), el ${fecha(encuentro.inicio, tz)}: faltan ${dias} ${dias === 1 ? "día" : "días"}.`);
   }
-  l.push(`- Esta es su sesión número ${sesion.numero}.`, "", "# Sus sesiones anteriores", "");
+  l.push(`- Esta es su sesión número ${sesion.numero}.`, "");
+  // El termómetro de la relación: lo ven los dos (y tú)
+  l.push("# El termómetro de la relación (cada uno responde cada dos semanas; de 0 a 21, menos de 13,5 es que la relación está costando)", "");
+  let alguno = false;
+  for (const p of d.perfiles) {
+    const de = d.termometro.filter((t) => t.usuario_id === p.id).slice(-TERMOMETROS_POR_PERSONA);
+    if (!de.length) continue;
+    alguno = true;
+    l.push(`- ${p.nombre}: ${de.map((t) => `${t.puntaje} el ${fecha(t.creado_en, tz)}`).join(" → ")}`);
+  }
+  if (!alguno) l.push("Todavía no lo han respondido.");
+  l.push("", "# Sus sesiones anteriores", "");
   if (!d.anteriores.length) l.push("Todavía no tienen: esta es la primera.");
   for (const a of d.anteriores) {
     const r = a.resumen;

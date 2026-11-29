@@ -6,6 +6,7 @@
 //   3. avisa cuando una carta sellada ya se puede abrir (una sola vez por carta)
 //   4. días especiales de cada mes (el de novios y el de conocerse): un aviso a cada uno
 //      desde las HORA_ESPECIAL de su zona horaria, una sola vez por día (tabla avisos_dia)
+//   5. el recordatorio diario de Tu espacio, solo para quien lo activó (tabla psico_recordatorio)
 //
 // Secretos y utilidades compartidas: ver ../_shared/push.ts
 
@@ -131,8 +132,38 @@ Deno.serve(async (req) => {
     }
   }
 
+  // 5) Tu espacio (psicologo.sql): el recordatorio diario de quien lo activó. Va solo a sus teléfonos, con un texto que
+  //    no dice de qué se trata, a la hora que eligió (en su zona), una vez por día y no si ya anotó cómo está hoy.
+  let personales = 0;
+  const { data: recs } = await sb.from("psico_recordatorio").select("usuario_id, hora, ultimo_dia");
+  for (const r of recs ?? []) {
+    const { data: perfil } = await sb.from("perfiles").select("tz").eq("id", r.usuario_id).maybeSingle();
+    const { fecha: hoy, hora } = enZona(ahora, perfil?.tz);
+    if (hora !== r.hora || r.ultimo_dia === hoy) continue;
+    // Primero se anota el día: si dos pasadas se cruzan, sale uno solo
+    const { data: tomado } = await sb.from("psico_recordatorio").update({ ultimo_dia: hoy })
+      .eq("usuario_id", r.usuario_id).or(`ultimo_dia.is.null,ultimo_dia.neq.${hoy}`).select("usuario_id");
+    if (!tomado?.length) continue;
+    const { count } = await sb.from("psico_diario").select("dia", { count: "exact", head: true })
+      .eq("usuario_id", r.usuario_id).eq("dia", hoy);
+    if (count) continue;
+    // ¿Tiene una tarea de la semana que todavía no marca como hecha?
+    const { data: ult } = await sb.from("psico_sesiones").select("tarea, tarea_estado")
+      .eq("usuario_id", r.usuario_id).eq("estado", "cerrada").order("numero", { ascending: false }).limit(1).maybeSingle();
+    const conTarea = !!ult?.tarea && ult.tarea_estado !== "hecha";
+    enviadas += await enviarPush(sb, r.usuario_id, {
+      title: "🌿 Un momento para ti",
+      body: conTarea ? "¿Cómo estás hoy? Y cómo vas con lo que te propusiste esta semana." : "¿Cómo estás hoy? Anotarlo toma un minuto.",
+      tag: "un-momento",
+      url: "/#inicio",
+      vibrate: [80, 60, 80],
+      ttl: 3 * 3600,
+    });
+    personales++;
+  }
+
   return new Response(JSON.stringify({
-    apagadas: apagadas ?? 0, recordatorios: (evs ?? []).length, cartas: (cartas ?? []).length, especiales, enviadas,
+    apagadas: apagadas ?? 0, recordatorios: (evs ?? []).length, cartas: (cartas ?? []).length, especiales, personales, enviadas,
   }), {
     headers: { "content-type": "application/json" },
   });

@@ -69,11 +69,12 @@ supabase/avisos.sql     ← la base avisa a las funciones: triggers + tarea cada
 supabase/batalla.sql    ← la batalla naval en vivo: flotas secretas, turnos y avisos (pegar después de avisos.sql y familia.sql)
 supabase/uno.sql        ← el UNO en vivo: manos secretas, el mazo, las jugadas y avisos (pegar después de avisos.sql y familia.sql)
 supabase/hora-exacta.sql ← la cuenta regresiva al segundo: la marca de hora exacta en eventos_cal (ya viene en schema.sql; se puede repetir)
-supabase/psicologo.sql  ← Tu espacio: el psicólogo personal, privado (solo psico_permitidos; se puede repetir)
+supabase/psicologo.sql  ← Tu espacio: el psicólogo personal, privado, y sus herramientas (solo psico_permitidos; se puede repetir)
+supabase/termometro.sql ← el termómetro de la relación (cuatro preguntas cada dos semanas; se puede repetir)
 supabase/functions/
   _shared/push.ts       ← código común para enviar push
   notificar/index.ts    ← push por "te extraño", señales, ánimo, cartas, pregunta del día, calendario y sesiones
-  recordatorios/index.ts← recordatorios 30 min antes, cartas que ya se pueden abrir y apaga "estoy libre" vencidos
+  recordatorios/index.ts← recordatorios 30 min antes, cartas que ya se pueden abrir, apaga "estoy libre" vencidos y el recordatorio de Tu espacio
   sesion/index.ts       ← Claude modera las sesiones de pareja (instrucciones.ts: cómo modera y el formato del resumen)
   psicologo/index.ts    ← Claude como psicólogo personal (instrucciones.ts: cómo trabaja, la seguridad y lo que guarda al cerrar)
 public/vercel.json     ← encabezados para Vercel (va dentro de public: ahí lo lee)
@@ -239,13 +240,22 @@ Ajustes (constantes al inicio de `supabase/functions/sesion/index.ts`): `MODELO`
 
 ### Tu espacio: un psicólogo personal (solo para quien lo tenga)
 
-Sesiones individuales con Claude como psicólogo (enfoque integrador: terapia cognitivo-conductual, ACT, DBT, esquemas, compasión, apego, entrevista motivacional; con protocolo de crisis). Aparece como una tarjeta en el Inicio **solo** en las cuentas de `psico_permitidos` (hoy, `fernando` y `martina`, cada uno con su espacio aparte y con `trato` para que Claude le hable en masculino o en femenino). La base no deja que nadie más lo lea (ni el otro, ni siquiera saber que existe), no hay avisos ni notificaciones, el moderador de pareja no lo lee y el psicólogo de cada uno solo lee lo de esa persona (más los resúmenes de las sesiones de pareja, que ya leen los dos). Al terminar cada sesión, Claude deja un resumen y pone al día «lo que entiende de ti» (su formulación del caso), que vuelve a leer la vez siguiente. Desde esa ventana se puede borrar todo. Usa la misma llave y cuesta parecido a una sesión de pareja (tope: 120 respuestas por día).
+Sesiones individuales con Claude como psicólogo (enfoque integrador: terapia cognitivo-conductual, ACT, DBT, esquemas, compasión, apego, entrevista motivacional; con protocolo de crisis). Aparece como una tarjeta en el Inicio **solo** en las cuentas de `psico_permitidos` (hoy, `fernando` y `martina`, cada uno con su espacio aparte y con `trato` para que Claude le hable en masculino o en femenino). La base no deja que nadie más lo lea (ni el otro, ni siquiera saber que existe), no hay avisos para el otro, el moderador de pareja no lo lee y el psicólogo de cada uno solo lee lo de esa persona (más los resúmenes de las sesiones de pareja, que ya leen los dos). Al terminar cada sesión, Claude deja un resumen y pone al día «lo que entiende de ti» (su formulación del caso), que vuelve a leer la vez siguiente. Desde esa ventana se puede borrar todo. Usa la misma llave y cuesta parecido a una sesión de pareja (tope: 120 respuestas por día).
 
-1. Supabase → SQL Editor: corre **todo** `supabase/psicologo.sql` (o `npx supabase db query --remote=<ref> -f supabase/psicologo.sql`). Al final agrega a `fernando` y a `martina`; para dárselo a otra cuenta, otra fila igual con su usuario.
-2. `npx supabase functions deploy psicologo --no-verify-jwt --use-api`
-3. Publica la app. Pruebas de la base: `node supabase/pruebas/psicologo.mjs`.
+1. Supabase → SQL Editor: corre **todo** `supabase/psicologo.sql` (o `npx supabase db query --remote=<ref> -f supabase/psicologo.sql`). Al final agrega a `fernando` y a `martina`; para dárselo a otra cuenta, otra fila igual con su usuario. Trae también las herramientas entre sesiones (ver abajo).
+2. `npx supabase functions deploy psicologo --no-verify-jwt --use-api` y, para el recordatorio diario, `npx supabase functions deploy recordatorios --no-verify-jwt --use-api`
+3. Publica la app. Pruebas de la base: `node supabase/pruebas/psicologo.mjs` (o `npm run test:psico` en supabase/pruebas).
 
 Cómo trabaja el psicólogo y qué guarda al cerrar está en `supabase/functions/psicologo/instrucciones.ts`.
+
+**Herramientas entre sesiones** (en el mismo cuaderno de Tu espacio; `public/seguimiento.js` y `seguimiento.css`): ¿cómo estás hoy? (ánimo del 0 al 10, emociones y una nota; uno por día), la revisión de cada dos semanas (PHQ-9, GAD-7 y WHO-5: cuestionarios breves de uso libre para ver el avance, no un diagnóstico; si alguien marca la pregunta 9 del PHQ-9, la app le muestra al tiro los teléfonos de ayuda), tu avance en gráficos, el plan de seguridad (Stanley y Brown) y marcar cómo vas con la tarea. Todo es igual de privado y el psicólogo lo lee al empezar cada sesión. El único aviso es un recordatorio diario que la persona activa si quiere: le llega solo a ella, a la hora que elige, y dice «Un momento para ti» sin contar de qué se trata (lo manda `recordatorios`, así que hay que volver a publicarla).
+
+### El termómetro de la relación
+
+En la tarjeta de las sesiones de pareja: cada dos semanas, cada uno responde cuatro preguntas sobre cómo siente la relación (el CSI-4, de 0 a 21; bajo 13,5 es que está costando) y ven su avance en un gráfico. Lo ven los dos y Claude, el moderador, que lo usa para abrir la conversación; lo del otro se ve recién cuando uno ya respondió, para no influirse. No manda avisos.
+
+1. Supabase → SQL Editor: corre `supabase/termometro.sql` (o `npx supabase db query --remote=<ref> -f supabase/termometro.sql`).
+2. `npx supabase functions deploy sesion --no-verify-jwt --use-api` y publica la app. Pruebas de la base: `node supabase/pruebas/termometro.mjs`.
 
 ## Si ya tenías una versión anterior funcionando
 

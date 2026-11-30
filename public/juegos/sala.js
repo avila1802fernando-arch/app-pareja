@@ -4,6 +4,8 @@
 // te ganas su premio secreto 💌 (tabla `premios`). Los juegos viven en corazones.js, vuelo.js, memoria.js
 // y fusion.js, y se anotan con NosotrosJuegos.registrar(). Los juegos en vivo, los dos a la vez (el UNO 🃏 y la
 // Batalla naval ⚓), viven aparte en uno.js y batalla.js: se bajan después de la sala y sus tarjetas van primeras.
+// Los juegos para dos, solo de la pareja (Sintonía 💞, Carta a ciegas 💌 y Constelaciones ✦), viven en duo.js y uno
+// por archivo: sus tarjetas van después de las en vivo y antes de las de récord.
 // app.js deja lo que hace falta en window.nosotros, avisa con "nosotros:dentro" y, cada vez que se abre
 // la pestaña, con "nosotros:juegos".
 (() => {
@@ -348,6 +350,7 @@
     cascada();
     JUEGOS.forEach((j) => S.lista.append(cartaJuego(j)));
     S.vivas = {}; pintarEnVivo();
+    S.duos = {}; pintarDuos();
     pintarPremio(); pintarRecientes(); pintarFamilia();
     if (X.renderAvatares) X.renderAvatares();
   }
@@ -849,6 +852,52 @@
     });
   }
 
+  // ---------- Juegos para dos 💞: Sintonía, Carta a ciegas y Constelaciones (duo.js) ----------
+  // Solo de la pareja (no van al Recreo). Una tabla para los tres (supabase/duos.sql), en vivo o por turnos; el marco
+  // común (duo.js) va primero y cada juego se anota en él. Si la base todavía no tiene la tabla, las tarjetas lo dicen.
+  const DUOS = ["duo", "sintonia", "carta", "constelacion"];
+  let duos = null, conDuos = false;
+  function bajarDuos() {
+    if (duos) return duos;
+    const css = document.createElement("link");
+    css.rel = "stylesheet"; css.href = "/juegos/duo.css"; document.head.append(css);
+    duos = new Promise((listo) => {
+      DUOS.forEach((j, i) => {
+        const s = document.createElement("script");
+        s.src = `/juegos/${j}.js`; s.async = false;
+        if (i === DUOS.length - 1) s.onload = s.onerror = listo;
+        document.body.append(s);
+      });
+    }).then(() => { if (!window.Duo || !window.VivoCanal) { duos = null; css.remove(); } }); // sin red: se reintenta la próxima vez
+    return duos;
+  }
+  const personasDuo = () => { const y = yo(), o = elOtro(); return { yo: { id: y.id, nombre: y.nombre }, otro: { id: o.id, nombre: o.nombre } }; };
+  function conectarDuos() {
+    if (prueba || !X || !X.sb || !X.pareja || !X.otro || !X.otro.id || !window.Duo) return;
+    if (conDuos) { window.Duo.refrescar(personasDuo()); return; } // (ya estaba: solo se pone al día)
+    window.Duo.iniciar(Object.assign(personasDuo(), {
+      sb: X.sb, pareja: { id: X.pareja.id }, toast, vibrar,
+      lluvia: (e, n) => { if (X && X.lluvia) X.lluvia(e, n); },
+      renderAvatares: () => { if (X && X.renderAvatares) X.renderAvatares(); },
+      ago: (iso) => (X && X.ago ? X.ago(iso) : ""),
+      alCambiar: pintarDuos,
+    }));
+    conDuos = true;
+    pintarDuos();
+  }
+  // Las tarjetas se cambian solas cuando algo pasa (sin redibujar el resto de la sala)
+  function pintarDuos() {
+    if (!S || !conDuos || !window.Duo) return;
+    S.duos = S.duos || {};
+    window.Duo.tarjetas().forEach(([id, n]) => {
+      const vieja = S.duos[id], tenia = !!vieja && document.activeElement === vieja;
+      if (vieja && vieja.parentNode === S.lista) vieja.replaceWith(n);
+      else S.lista.insertBefore(n, [...S.lista.children].find((c) => !c.classList.contains("bn-carta") && !c.classList.contains("du-carta")) || null);
+      S.duos[id] = n;
+      if (tenia) n.focus({ preventScroll: true });
+    });
+  }
+
   // ---------- registro, arranque y modo de prueba ----------
   function registrar(def) {
     JUEGOS.push(def);
@@ -911,6 +960,7 @@
     suscribir();
     cargar().then(() => { pintarSala(); marcarPunto(); });
     bajarEnVivo().then(conectarEnVivo);
+    bajarDuos().then(conectarDuos);
   }
 
   window.NosotrosJuegos = { registrar, probar };
@@ -919,6 +969,8 @@
     if (!X || prueba) return;
     montarSala(); S.entraEn = Date.now(); pintarSala(); marcarPunto();
     cargar().then(() => { pintarSala(); marcarPunto(); });
+    if (conDuos && window.Duo) window.Duo.refrescar(personasDuo());
+    else if (!conDuos) bajarDuos().then(conectarDuos); // (la primera vez no hubo red, o la pareja recién se completó)
   });
   // Al volver a la app tras un rato: el marcador se pone al día y el canal que se cayó sin avisar se vuelve a abrir
   window.addEventListener("nosotros:aldia", () => {
@@ -926,6 +978,7 @@
     if (canal) canal.revisar();
     cargar().then(() => { pintarSala(); marcarPunto(); });
     if (conEnVivo) { EN_VIVO.forEach((g) => { if (window[g.global]) window[g.global].alDia(); }); cargarRecreo(); }
+    if (conDuos && window.Duo) window.Duo.alDia();
   });
   // "Atrás" (botón o gesto de Android) en plena partida la pausa en vez de tirarla; si no se está jugando, cierra
   window.addEventListener("popstate", () => {

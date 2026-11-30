@@ -4,6 +4,8 @@
 //   - `eventos_cal` (INSERT / UPDATE / DELETE): cambios del calendario → push a la otra persona
 //   - `batallas` (batalla.sql): el reto de batalla naval, el comienzo y el "¡Avisarle!" → push a la otra persona
 //   - `unos` (uno.sql): el reto de UNO y el "¡Avisarle!" → push a la otra persona
+//   - `duos` (duos.sql): Sintonía, Carta a ciegas y Constelaciones: la invitación, el turno de la carta, el final y el
+//     "¡Avisarle!" → push a la otra persona
 //
 // Secretos y utilidades compartidas: ver ../_shared/push.ts
 
@@ -58,6 +60,16 @@ type Batalla = {
   listos: string[] | null; turno: string | null; apuesta: string | null;
 };
 type Uno = { id: string; pareja_id: string; creado_por: string; rival: string; estado: string; turno: string | null; apuesta: string | null };
+type Duo = {
+  id: string; pareja_id: string; juego: string; estado: string; creado_por: string; turno: string | null; ronda: number; total: number;
+  resultado: { ganador?: string | null } | null;
+};
+// Los juegos para dos (los mismos que en public/juegos/: duo.js y uno por archivo)
+const DUOS: Record<string, { nombre: string; emoji: string }> = {
+  sintonia: { nombre: "Sintonía", emoji: "💞" },
+  carta: { nombre: "Carta a ciegas", emoji: "💌" },
+  constelacion: { nombre: "Constelaciones", emoji: "✦" },
+};
 type EventoCal = {
   id: string; pareja_id: string; creado_por: string; actualizado_por: string | null;
   titulo: string; tipo: string; inicio: string; fin: string | null; nota: string | null;
@@ -72,6 +84,7 @@ Deno.serve(async (req) => {
   if (payload.table === "eventos_cal") return porCalendario(payload);
   if (payload.table === "batallas") return porBatalla(payload);
   if (payload.table === "unos") return porUno(payload);
+  if (payload.table === "duos") return porDuo(payload);
   return ok("ignorado");
 });
 
@@ -351,6 +364,46 @@ async function porUno(payload: { type: string; record: Uno | null; de?: string }
       body: u.turno === para ? "¡Te toca jugar! 🃏" : `Vuelve a la mesa: ${nombre} te está esperando.`,
       tag: "uno", url: "/#juegos", vibrate: [120, 60, 120], ttl: 3600,
     };
+  } else {
+    return ok("ignorado");
+  }
+  const enviadas = await enviarPush(sb, para, mensaje);
+  return new Response(JSON.stringify({ enviadas }), { headers: { "content-type": "application/json" } });
+}
+
+// ----- duos: Sintonía, Carta a ciegas y Constelaciones -----
+// INSERT: a la otra persona (la invitan a jugar). UPDATE: en la carta, a quien le toca seguirla; al terminar, a quien no
+// jugó la última. AVISO (duo_avisar): de parte de `de`, para que el otro vuelva. `de` lo pone la base (auth.uid()).
+// Nada de lo escrito va en el aviso (se vería con el teléfono bloqueado y es secreto hasta el final).
+async function porDuo(payload: { type: string; record: Duo | null; old_record: Duo | null; de?: string }) {
+  const d = payload.record, j = d ? DUOS[d.juego] : null;
+  if (!d || !j) return ok("sin partida");
+  const de = payload.de ?? d.creado_por;
+  const para = await elOtro(d.pareja_id, de);
+  if (!para) return ok("sin destinatario");
+  const nombre = await nombreDe(de);
+  const tag = `duo-${d.juego}`, url = "/#juegos";
+  let mensaje: Mensaje;
+  if (payload.type === "INSERT") {
+    const body = d.juego === "sintonia" ? "Siete postales para ver cuánto se conocen. ¿Juegan?"
+      : d.juego === "carta" ? "Empezó una carta a cuatro manos. Cuando te toque, la sigues desde sus últimas palabras."
+      : d.turno === para ? "Doce estrellas y dos tintas: empiezas tú ✦" : "Doce estrellas y dos tintas: ya empezó a trazar ✦";
+    mensaje = { title: `${j.emoji} ${nombre} te invita a jugar ${j.nombre}`, body, tag, url, vibrate: [80, 60, 80], ttl: 12 * 3600 };
+  } else if (payload.type === "UPDATE" && d.estado === "terminada" && payload.old_record?.estado === "jugando") {
+    const g = d.resultado?.ganador;
+    const body = d.juego === "carta" ? "La carta está terminada: ábranla y léanla juntos 💌"
+      : d.juego === "sintonia" ? `Ya se dieron vuelta las ${d.total} postales: mira cuánto se conocen 💞`
+      : g === para ? "¡El cielo es tuyo! ✦" : g ? `El cielo es de ${nombre}. ¿Revancha? ✦` : "Empate estelar ✦";
+    mensaje = { title: `${j.emoji} Terminó ${j.nombre}`, body, tag, url, vibrate: [100, 60, 100], ttl: 24 * 3600 };
+  } else if (payload.type === "UPDATE" && d.juego === "carta" && d.estado === "jugando" && d.turno === para) {
+    mensaje = {
+      title: `💌 ${nombre} dobló la carta`, body: `Te toca la línea ${d.ronda} de ${d.total}. Solo verás sus últimas palabras.`,
+      tag, url, vibrate: [60, 40, 60], ttl: 24 * 3600,
+    };
+  } else if (payload.type === "AVISO" && payload.de) {
+    const body = d.turno === para ? (d.juego === "carta" ? "¡Te toca seguir la carta! ✍️" : "¡Te toca trazar! ✦")
+      : d.juego === "sintonia" ? "Te espera para dar vuelta las postales 💞" : `Vuelve: ${nombre} te está esperando.`;
+    mensaje = { title: `${j.emoji} ${nombre} te espera en ${j.nombre}`, body, tag, url, vibrate: [120, 60, 120], ttl: 3600 };
   } else {
     return ok("ignorado");
   }

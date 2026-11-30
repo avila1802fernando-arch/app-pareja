@@ -8,6 +8,7 @@
     "test:sesiones": "node sesiones.mjs",
     "test:batalla": "node batalla.mjs && node batalla-motor.mjs",
     "test:uno": "node uno.mjs && node uno-motor.mjs",
+    "test:duos": "node duos.mjs",
     "test:psico": "node psicologo.mjs && node termometro.mjs"
   },
   "devDependencies": {

@@ -1,0 +1,314 @@
+/* ===== Juegos para dos 💞 (ver juegos/duo.js): Sintonía, Carta a ciegas y Constelaciones =====
+   Tres objetos del correo aéreo: dos postales, una carta doblada y una carta celeste. Dos tintas y nada más para las
+   personas: rosa tú (--accent), turquesa el otro (--tinta-b), como la ruta del Inicio. Un solo momento memorable por
+   juego (el matasellos, la carta que se desdobla, el triángulo que se raya); el resto, quieto. Lo que se anima al
+   llegar recibe --d (un retraso negativo): si la pantalla se vuelve a dibujar a mitad, sigue donde iba. */
+.du{--yo:var(--accent);--el:var(--tinta-b);--yo-suave:color-mix(in srgb,var(--accent) 12%,var(--card));--el-suave:color-mix(in srgb,var(--tinta-b) 13%,var(--card))}
+
+/* ---------- la tarjeta en la sala ---------- */
+.du-ritmo{display:inline-flex;align-items:center;vertical-align:3px;margin-left:2px;padding:3px 8px;border-radius:999px;font-family:var(--body);
+  font-size:.62rem;font-weight:800;letter-spacing:.04em;line-height:1;color:var(--j-tx);
+  background:color-mix(in srgb,var(--j-a) 16%,var(--card));border:1px solid color-mix(in srgb,var(--j-a) 50%,var(--line))}
+.du-ritmo.encendido{color:#fff;background:var(--j-c);border-color:var(--j-c)}
+.du-estado-carta{display:flex;flex-direction:column;gap:2px;margin-top:8px;padding:8px 12px;border-radius:12px;
+  background:color-mix(in srgb,var(--j-a) 9%,var(--card));border:1.5px dashed color-mix(in srgb,var(--j-a) 50%,var(--line))}
+.du-estado-carta b{font-family:var(--j-num);font-weight:600;font-size:.98rem;line-height:1.2;overflow-wrap:anywhere}
+.du-estado-carta small{font-size:.76rem;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}
+.du-carta.toca{border-color:var(--j-c)}
+.du-carta.toca .du-estado-carta{border-style:solid;border-color:color-mix(in srgb,var(--j-c) 55%,var(--line));background:color-mix(in srgb,var(--j-b) 14%,var(--card))}
+
+/* ---------- la pantalla ---------- */
+.du-marco{gap:8px}
+.du-gente{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:6px 8px;border-radius:18px;
+  background:var(--card);box-shadow:var(--j-clay)}
+.du-persona{display:flex;align-items:center;gap:7px;min-width:0}
+.du-persona.otro{flex-direction:row-reverse;text-align:right}
+.du-persona .avatar.mini{width:32px;height:32px;transition:box-shadow var(--t-medio) var(--salida)}
+.du-persona.yo.toca .avatar{box-shadow:0 0 0 2px var(--card),0 0 0 4.5px var(--yo)}
+.du-persona.otro.toca .avatar{box-shadow:0 0 0 2px var(--card),0 0 0 4.5px var(--el)}
+.du-persona-txt{display:flex;flex-direction:column;min-width:0;line-height:1.1}
+.du-persona-txt b{font-family:var(--hand);font-size:1.3rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 .18em 0 .04em}
+.du-persona.yo b{color:var(--yo)}
+.du-persona.otro b{color:var(--el)}
+.du-persona-txt small{font-size:.66rem;font-weight:700;color:var(--muted);white-space:nowrap}
+.du-centro{margin:0;font-family:var(--j-num);font-weight:600;font-size:.86rem;text-align:center;color:var(--fg);max-width:9.5em;line-height:1.15;font-variant-numeric:tabular-nums}
+.du-cuerpo{position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:center;gap:12px;
+  padding:16px 12px 10px;border-radius:26px;background:var(--j-capa);border:3px solid var(--card);text-align:center;
+  box-shadow:var(--j-clay),0 0 0 1.5px color-mix(in srgb,var(--j-a) 45%,transparent)}
+.du-cuerpo>*{flex:none;max-width:100%}
+.du-cuerpo>:first-child{margin-top:auto}
+.du-cuerpo>:last-child{margin-bottom:auto}
+.du-cargando{margin:0;font-family:var(--hand);font-size:1.6rem;color:var(--j-tx)}
+.du-texto{margin:0;font-size:.9rem;line-height:1.5;color:var(--muted);max-width:34ch;text-wrap:pretty}
+.du-nota{margin:0;font-size:.76rem;color:var(--muted);max-width:34ch}
+.du-portada{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:360px}
+.du-pie{display:flex;justify-content:center;width:100%;margin-top:4px}
+.du button.link.du-dejar{font-size:.74rem;color:var(--muted);opacity:.8}
+.du-acciones{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+.du button.ghost{min-height:44px;border-color:color-mix(in srgb,var(--j-c) 40%,var(--line));color:var(--j-tx);background:var(--card)}
+.du .jv-jugar{max-width:100%}
+/* esperando a la otra persona: tres puntitos que respiran (solo si se permite el movimiento) */
+.du-espera{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:340px;padding:12px 10px;border-radius:18px;
+  border:1.5px dashed color-mix(in srgb,var(--el) 55%,var(--line));background:var(--el-suave)}
+.du-espera-txt{margin:0;font-family:var(--j-num);font-weight:600;font-size:1rem;line-height:1.25;color:var(--fg);text-wrap:balance}
+.du-espera small{font-size:.76rem;color:var(--muted);line-height:1.35}
+.du-puntos{display:flex;gap:5px}
+.du-puntos i{width:7px;height:7px;border-radius:50%;background:var(--el);opacity:.35;animation:du-respira 1.4s ease-in-out infinite}
+.du-puntos i:nth-child(2){animation-delay:.18s}.du-puntos i:nth-child(3){animation-delay:.36s}
+@keyframes du-respira{40%{opacity:1;transform:translateY(-3px)}}
+.du-avisar{margin-top:2px}
+/* las partidas anteriores */
+.du-historial{width:100%;max-width:360px;text-align:left;margin-top:6px}
+.du-historial-titulo{margin:0 0 6px 4px;font-family:var(--hand);font-weight:700;font-size:1.35rem;color:var(--j-tx)}
+.du-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.du button.du-fila{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 12px;
+  border-radius:14px;background:var(--card);color:var(--fg);border:1.5px solid var(--line);box-shadow:none;text-align:left;font-weight:600;font-size:.86rem}
+.du button.du-fila b{font-family:var(--j-num);font-weight:600;font-variant-numeric:tabular-nums}
+.du button.du-fila span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.du button.du-fila small{font-size:.7rem;color:var(--muted);font-weight:600;white-space:nowrap}
+.du button.du-fila:active{transform:scale(.98)}
+@media (hover:hover){.du button.du-fila:hover{border-color:var(--j-a)}}
+
+/* las ilustraciones de las portadas (Sintonía y Carta a ciegas; la de Constelaciones va con su juego) */
+.du-muestra{width:100%;max-width:240px}
+.du-muestra svg{display:block;width:100%;height:auto;overflow:visible}
+.du-m-papel{fill:var(--papel)}
+.du-m-tinta.yo{fill:var(--accent)}.du-m-tinta.otro{fill:var(--tinta-b)}
+.du-m-sello{stroke-width:1.2;stroke-dasharray:1.6 1.2}
+.du-m-sello.yo{fill:color-mix(in srgb,var(--accent) 18%,var(--papel));stroke:var(--accent)}
+.du-m-sello.otro{fill:color-mix(in srgb,var(--tinta-b) 18%,var(--papel));stroke:var(--tinta-b)}
+.du-m-emoji{font-size:11px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.du-m-renglon{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;opacity:.45}
+.du-m-corazon{fill:var(--accent)}
+.du-m-pliegue{fill:var(--papel);stroke:color-mix(in srgb,var(--fg) 16%,transparent);stroke-width:.8}
+.du-m-pliegue.sombra{fill:color-mix(in srgb,var(--fg) 9%,var(--papel))}
+.du-m-garabato{fill:none;stroke-width:2.2;stroke-linecap:round}
+.du-m-garabato.yo{stroke:var(--accent)}.du-m-garabato.otro{stroke:var(--tinta-b)}
+.du-muestra .cera{fill:var(--accent-hondo)}
+.du-muestra .corazon{fill:rgba(255,255,255,.22);stroke:rgba(0,0,0,.18);stroke-width:1.5}
+@media (prefers-color-scheme:dark){.du-muestra .cera{fill:#c43a6c}}
+
+/* ===================== Sintonía · dos postales ===================== */
+.du[data-juego=sintonia] .du-cuerpo{background:color-mix(in srgb,var(--j-b) 7%,var(--j-capa))}
+/* la postal: papel con el canto de rayas del correo aéreo y un sello con el número de la pregunta */
+.si-postal,.si-revela,.si-sellada{position:relative;width:100%;max-width:380px;display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding:20px 14px 16px;border-radius:10px;border:6px solid transparent;
+  background:linear-gradient(var(--papel),var(--papel)) padding-box,var(--aereo) border-box;box-shadow:0 18px 30px -24px rgba(80,20,50,.7)}
+.si-numero{position:absolute;top:8px;right:8px;width:38px;height:44px;display:grid;place-items:center;transform:rotate(6deg);
+  font-family:var(--j-num);font-weight:700;font-size:1.25rem;color:#fff;background:linear-gradient(150deg,var(--j-a),var(--j-c));--r:3px;
+  -webkit-mask:radial-gradient(var(--r),#0000 97%,#000) calc(var(--r) * -1) calc(var(--r) * -1)/calc(var(--r) * 2) calc(var(--r) * 2) round,linear-gradient(#000 0 0) 50%/calc(100% - var(--r) * 4) calc(100% - var(--r) * 4) no-repeat;
+  mask:radial-gradient(var(--r),#0000 97%,#000) calc(var(--r) * -1) calc(var(--r) * -1)/calc(var(--r) * 2) calc(var(--r) * 2) round,linear-gradient(#000 0 0) 50%/calc(100% - var(--r) * 4) calc(100% - var(--r) * 4) no-repeat}
+.si-pregunta{margin:0 40px 0 6px;font-family:var(--display);font-weight:500;font-size:1.28rem;line-height:1.22;color:var(--fg);text-wrap:balance}
+.si-pregunta.chica{font-size:1rem;margin:0 4px}
+.si-revela .si-pregunta{margin:0 6px}
+.si-ya{margin:0;font-size:.8rem;font-weight:800;color:var(--el)}
+.si-paso{position:relative;margin:2px 0 0;padding-bottom:7px;font-family:var(--hand);font-weight:700;font-size:1.45rem;line-height:1.05}
+.si-paso.p1{color:var(--yo)}.si-paso.p2{color:var(--el)}.si-paso.p3{color:var(--fg)}
+.si-paso::after{content:"";position:absolute;left:8%;right:8%;bottom:0;height:6px;background:currentColor;opacity:.55;
+  -webkit-mask:var(--garabato) center/100% 100% no-repeat;mask:var(--garabato) center/100% 100% no-repeat}
+/* las respuestas, como sellos con el borde dentado */
+.si-sellos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.si-sello{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:92px;padding:12px 8px;border-radius:2px;
+  background:var(--card);color:var(--fg);font-weight:700;font-size:.82rem;line-height:1.2;box-shadow:inset 0 0 0 1.5px var(--line);--r:4px;
+  -webkit-mask:radial-gradient(var(--r),#0000 97%,#000) calc(var(--r) * -1) calc(var(--r) * -1)/calc(var(--r) * 2) calc(var(--r) * 2) round,linear-gradient(#000 0 0) 50%/calc(100% - var(--r) * 4) calc(100% - var(--r) * 4) no-repeat;
+  mask:radial-gradient(var(--r),#0000 97%,#000) calc(var(--r) * -1) calc(var(--r) * -1)/calc(var(--r) * 2) calc(var(--r) * 2) round,linear-gradient(#000 0 0) 50%/calc(100% - var(--r) * 4) calc(100% - var(--r) * 4) no-repeat;
+  transition:transform 120ms var(--salida),background-color var(--t-medio) var(--salida)}
+.si-sello.yo{background:var(--yo-suave);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--yo) 35%,var(--line))}
+.si-sello.otro{background:var(--el-suave);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--el) 35%,var(--line))}
+.si-sello:active{transform:scale(.95) rotate(-1deg)}
+.si-sello:focus-visible{outline:none;box-shadow:inset 0 0 0 3px var(--j-c)}
+@media (hover:hover){.si-sello.yo:hover{background:color-mix(in srgb,var(--yo) 20%,var(--card))}.si-sello.otro:hover{background:color-mix(in srgb,var(--el) 20%,var(--card))}}
+.si-emoji{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:1.9rem;line-height:1}
+.si-emoji.grande{font-size:2.8rem}
+.si-txt{overflow-wrap:anywhere;text-wrap:balance}
+.si-marca{position:absolute;top:7px;left:8px;padding:2px 7px;border-radius:999px;font-family:var(--hand);font-size:1.05rem;line-height:1;color:#fff}
+.si-marca.yo{background:var(--yo)}
+.du button.link.si-volver{color:var(--yo);font-size:.8rem}
+.si-resumen{display:flex;flex-direction:column;gap:8px;width:100%}
+.si-elegida{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 6px 8px 12px;border-radius:12px;text-align:left;
+  border-left:4px solid var(--yo);background:var(--yo-suave)}
+.si-elegida.otro{border-left-color:var(--el);background:var(--el-suave)}
+.si-elegida-txt{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.si-elegida-txt small{font-size:.7rem;font-weight:700;color:var(--muted)}
+.si-elegida-txt b{font-size:.95rem;overflow-wrap:anywhere}
+.si-elegida .link{min-height:44px;padding:4px 8px}
+.si-sellar{margin-top:4px}
+/* esperando: mi postal ya sellada */
+.si-sobre{width:100%;max-width:380px}
+.si-sellada{transform:rotate(-1.2deg);gap:6px}
+.si-sellada-txt{margin:0;font-size:.84rem;line-height:1.4;color:var(--muted);max-width:30ch}
+/* las dos postales dadas vuelta */
+.si-revela{gap:8px;padding-top:16px}
+.si-ronda{margin:0;font-family:var(--j-num);font-weight:600;font-size:.78rem;color:var(--muted)}
+.si-par{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:4px}
+.si-cara{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px 10px;border-radius:12px;background:var(--card);
+  border-top:5px solid var(--yo);box-shadow:0 10px 18px -14px rgba(80,20,50,.6)}
+.si-cara.otro{border-top-color:var(--el)}
+.si-quien{font-family:var(--hand);font-weight:700;font-size:1.3rem;line-height:1;color:var(--yo);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si-cara.otro .si-quien{color:var(--el)}
+.si-cara-txt{font-size:.86rem;line-height:1.2;overflow-wrap:anywhere}
+.si-adivino{margin:4px 0 0;padding:3px 9px;border-radius:999px;font-size:.74rem;font-weight:800;color:var(--muted);background:var(--blush)}
+.si-adivino.bien{color:#fff;background:var(--ok)}
+.si-frase{margin:2px 0 0;font-family:var(--hand);font-weight:700;font-size:1.5rem;line-height:1.1;color:var(--j-tx);max-width:24ch;text-wrap:balance}
+/* el matasellos «Misma onda» cae sobre las dos postales */
+.si-matasellos{position:absolute;left:50%;top:50%;width:118px;height:118px;margin:-59px 0 0 -59px;color:var(--accent-hondo);opacity:.88;pointer-events:none;transform:rotate(-14deg)}
+.si-matasellos svg{display:block;width:100%;height:100%;overflow:visible}
+.si-matasellos circle{fill:color-mix(in srgb,var(--papel) 55%,transparent);stroke:currentColor;stroke-width:3}
+.si-matasellos circle+circle{fill:none;stroke-width:1.4}
+.si-matasellos text{font-family:var(--j-num);font-weight:700;font-size:13px;letter-spacing:.14em;fill:currentColor}
+.si-matasellos .ondas{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+@media (prefers-color-scheme:dark){.si-matasellos{color:#ffb3c8}}
+.si-revela.entra .si-cara{animation:si-voltea .62s var(--resorte) backwards;animation-delay:calc(var(--d,0ms) + 120ms)}
+.si-revela.entra .si-cara.otro{animation-delay:calc(var(--d,0ms) + 300ms)}
+.si-revela.entra .si-matasellos{animation:si-sella .5s cubic-bezier(.2,1.4,.4,1) backwards;animation-delay:calc(var(--d,0ms) + 900ms)}
+.si-revela.entra .si-frase{animation:j-entra .45s var(--resorte) backwards;animation-delay:calc(var(--d,0ms) + 1100ms)}
+@keyframes si-voltea{from{opacity:0;transform:perspective(500px) rotateY(80deg)}}
+@keyframes si-sella{from{opacity:0;transform:rotate(-30deg) scale(2.2)}}
+/* el final */
+.si-final{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:360px}
+.si-pct{margin:0;display:flex;align-items:baseline;gap:6px;font-family:var(--j-num)}
+.si-pct span{font-size:3.6rem;font-weight:700;line-height:1;color:var(--j-tx);font-variant-numeric:tabular-nums}
+.si-pct small{font-size:.95rem;font-weight:600;color:var(--muted)}
+.si-repaso{list-style:none;margin:0;padding:0;width:100%;max-width:360px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.si-repaso li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:7px 8px 7px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.si-repaso li.iguales{border-color:color-mix(in srgb,var(--accent-hondo) 45%,var(--line));background:color-mix(in srgb,var(--j-b) 12%,var(--card))}
+.si-repaso-q{font-size:.78rem;line-height:1.3;color:var(--muted)}
+.si-repaso-r{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:1.25rem;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+  background:var(--yo-suave);box-shadow:inset 0 0 0 2px var(--yo)}
+.si-repaso-r.otro{background:var(--el-suave);box-shadow:inset 0 0 0 2px var(--el)}
+
+/* ===================== Carta a ciegas · la carta doblada ===================== */
+.ca-hoja,.ca-carta,.ca-cerrada{position:relative;width:100%;max-width:380px;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:left;
+  padding:18px 16px 16px 30px;border-radius:4px 4px 10px 10px;color:var(--fg);
+  background:linear-gradient(90deg,transparent 21px,color-mix(in srgb,var(--accent) 30%,transparent) 21px 22.5px,transparent 22.5px),var(--papel);
+  box-shadow:0 1px 0 rgba(0,0,0,.04),0 22px 34px -26px rgba(80,20,50,.75);transform:rotate(-.5deg)}
+.ca-tema{margin:0;font-family:var(--display);font-style:italic;font-weight:400;font-size:1.08rem;line-height:1.3;text-align:center;color:var(--fg);text-wrap:balance}
+.ca-pista{margin:0;font-size:.76rem;line-height:1.4;color:var(--muted)}
+/* los pliegues: una tira por línea ya escrita; el canto lleva la tinta de quien la escribió */
+.ca-pliegues{display:flex;flex-direction:column;margin:2px -16px 0 -30px}
+.ca-pliegue{height:10px;border-left:5px solid var(--yo);
+  background:linear-gradient(color-mix(in srgb,var(--fg) 9%,var(--papel)),var(--papel))}
+.ca-pliegue:nth-child(even){background:linear-gradient(var(--papel),color-mix(in srgb,var(--fg) 12%,var(--papel)))}
+.ca-pliegue.otro{border-left-color:var(--el)}
+.ca-asoma{margin:0;padding:6px 16px 4px 30px;font-family:var(--hand);font-weight:600;font-size:1.65rem;line-height:1.1;color:var(--el);
+  background:var(--papel);border-left:5px solid var(--el);box-shadow:0 -6px 8px -8px rgba(0,0,0,.4) inset;overflow-wrap:anywhere}
+.ca-asoma.yo{color:var(--yo);border-left-color:var(--yo)}
+.ca-puntos{opacity:.5;margin-right:4px}
+.ca-renglon{position:relative}
+.ca-renglon textarea.ca-linea{display:block;width:100%;min-height:92px;padding:0 2px;border:0;border-radius:0;resize:none;
+  background:repeating-linear-gradient(transparent 0 29px,color-mix(in srgb,var(--accent) 34%,transparent) 29px 30px);
+  font-family:var(--hand);font-weight:600;font-size:1.6rem;line-height:30px;color:var(--yo)}
+.ca-renglon textarea.ca-linea::placeholder{color:var(--muted);opacity:.65}
+.ca-renglon textarea.ca-linea:focus-visible{outline:2px dashed color-mix(in srgb,var(--yo) 55%,transparent);outline-offset:4px}
+.ca-cuenta{position:absolute;right:2px;bottom:-16px;font-size:.68rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.ca-cuenta.poco{color:var(--accent)}
+.ca-enviar{align-self:center;margin-top:14px}
+.ca-hoja.doblando{animation:ca-dobla .42s var(--entrada) forwards;transform-origin:50% 0}
+@keyframes ca-dobla{to{transform:perspective(700px) rotateX(78deg) translateY(-12px);opacity:.25}}
+.ca-hoja.espera{padding-bottom:12px}
+.ca-mia{margin:4px 0 0;display:flex;flex-direction:column;gap:2px}
+.ca-mia small{font-size:.7rem;font-weight:700;color:var(--muted)}
+.ca-mia span{font-family:var(--hand);font-weight:600;font-size:1.45rem;line-height:1.15;color:var(--yo);overflow-wrap:anywhere}
+/* terminada: el sobre de correo aéreo con su sello de cera */
+.ca-cerrada{align-items:center;text-align:center;padding:22px 16px 18px;border:7px solid transparent;border-radius:10px;transform:rotate(.6deg);
+  background:linear-gradient(var(--papel),var(--papel)) padding-box,var(--aereo) border-box}
+.ca-sello{width:86px;height:86px;filter:drop-shadow(0 8px 10px rgba(90,20,50,.35))}
+.ca-sello svg{display:block;width:100%;height:100%}
+.ca-sello .cera{fill:var(--accent-hondo)}
+.ca-sello .corazon{fill:rgba(255,255,255,.22);stroke:rgba(0,0,0,.18);stroke-width:1.5}
+@media (prefers-color-scheme:dark){.ca-sello .cera{fill:#c43a6c}}
+/* la carta abierta: cada línea con su tinta y la inicial de quien la escribió en el margen */
+.ca-carta{gap:6px;padding-top:20px}
+.ca-titulo{margin:0 0 4px;font-family:var(--display);font-style:italic;font-weight:500;font-size:1.2rem;line-height:1.25;text-align:center;text-wrap:balance}
+.ca-lineas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:repeating-linear-gradient(transparent 0 29px,var(--renglon-tinta) 29px 30px)}
+.ca-lineas li{position:relative;padding:0}
+.ca-texto{display:block;font-family:var(--hand);font-weight:600;font-size:1.55rem;line-height:30px;color:var(--yo);overflow-wrap:anywhere}
+.ca-lineas li.otro .ca-texto{color:var(--el)}
+.ca-inicial{position:absolute;left:-27px;top:5px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;
+  font-size:.62rem;font-weight:800;color:#fff;background:var(--yo)}
+.ca-lineas li.otro .ca-inicial{background:var(--el)}
+.ca-firma{margin:6px 0 0;font-family:var(--hand);font-weight:700;font-size:1.5rem;text-align:right;color:var(--fg)}
+.ca-firma::before{content:"— "}
+.ca-fecha{margin:0;font-size:.72rem;color:var(--muted);text-align:right}
+.ca-carta.desdobla .ca-titulo{animation:j-entra .5s var(--salida) backwards;animation-delay:var(--d,0ms)}
+.ca-carta.desdobla .ca-lineas li{transform-origin:50% 0;animation:ca-desdobla .5s var(--salida) backwards;animation-delay:calc(var(--d,0ms) + 250ms + var(--i,0) * 190ms)}
+.ca-carta.desdobla .ca-firma,.ca-carta.desdobla .ca-fecha{animation:j-entra .5s var(--salida) backwards;animation-delay:calc(var(--d,0ms) + 1900ms)}
+@keyframes ca-desdobla{from{opacity:0;transform:perspective(500px) rotateX(-88deg)}}
+.du button.ghost.ca-copiar{font-size:.84rem}
+.ca-fila b{font-family:var(--display)!important;font-style:italic;font-weight:500!important;font-size:.88rem;line-height:1.25;white-space:normal}
+.du button.du-fila.ca-fila{grid-template-columns:minmax(0,1fr) auto}
+.du button.du-fila.ca-fila span:empty{display:none}
+.du button.du-fila.ca-fila span{color:var(--accent);font-size:.74rem}
+.du button.du-fila.ca-fila small{grid-column:1/-1;margin-top:-6px}
+
+/* ===================== Constelaciones · la carta celeste ===================== */
+/* De día, una carta impresa: papel, tinta índigo y estrellas de tinta. De noche, el cielo de verdad. */
+.du[data-juego=constelacion],.co-muestra{--co-fondo:var(--papel);--co-guia:rgba(47,58,143,.2);--co-guia-fuerte:rgba(47,58,143,.45);--co-estrella:#2f3a8f;--co-halo:rgba(246,181,69,.32);--co-rayado:16%}
+@media (prefers-color-scheme:dark){
+  .du[data-juego=constelacion],.co-muestra{--co-fondo:#141026;--co-guia:rgba(200,205,255,.16);--co-guia-fuerte:rgba(200,205,255,.38);--co-estrella:var(--destello);--co-halo:rgba(255,227,154,.22);--co-rayado:22%}
+}
+.co-carta{position:relative;width:100%;max-width:400px;aspect-ratio:1/1;flex:none}
+.co-cielo{display:block;width:100%;height:100%;overflow:visible;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.co-fondo{fill:var(--co-fondo)}
+.co-marcas line{stroke:var(--co-guia-fuerte);stroke-width:.35}
+.co-borde{fill:none;stroke:var(--co-guia-fuerte);stroke-width:.55}
+.co-guia,.co-guia line{fill:none;stroke:var(--co-guia);stroke-width:.3;stroke-dasharray:.7 1.5}
+.co-raya{stroke-width:.7}
+.co-raya.yo{stroke:var(--accent)}.co-raya.otro{stroke:var(--tinta-b)}
+.co-raya-fondo{fill:transparent}
+.co-raya-fondo.yo{fill:color-mix(in srgb,var(--accent) var(--co-rayado),transparent)}
+.co-raya-fondo.otro{fill:color-mix(in srgb,var(--tinta-b) var(--co-rayado),transparent)}
+.co-tri{stroke:none}
+.co-tri.nuevo{transform-box:fill-box;transform-origin:center;animation:co-raya .9s var(--resorte) backwards;animation-delay:var(--d,0ms)}
+@keyframes co-raya{from{opacity:0;transform:scale(.3)}}
+.co-linea{stroke-width:1.15;stroke-linecap:round}
+.co-linea.yo{stroke:var(--accent)}.co-linea.otro{stroke:var(--tinta-b)}
+.co-linea.ultima{stroke-width:1.9}
+.co-linea.en-camino{stroke-dasharray:1.6 1.6;animation:co-camino .8s linear infinite}
+@keyframes co-camino{to{stroke-dashoffset:-3.2}}
+.co-posibles line{stroke:var(--accent);stroke-width:.55;stroke-dasharray:.6 1.6;opacity:.55;stroke-linecap:round}
+.co-toque{fill:transparent}
+.co-halo{fill:var(--co-halo);transition:fill var(--t-medio) var(--salida)}
+.co-punto{fill:var(--co-estrella);transition:transform var(--t-medio) var(--resorte)}
+.co-estrella{cursor:default;outline:none}
+.co-estrella.activa{cursor:pointer}
+.co-estrella.activa .co-halo{fill:color-mix(in srgb,var(--destello) 40%,transparent)}
+.co-estrella.destino{cursor:pointer}
+.co-estrella.destino .co-halo{fill:color-mix(in srgb,var(--accent) 30%,transparent)}
+.co-estrella.elegida .co-halo{fill:color-mix(in srgb,var(--accent) 45%,transparent)}
+.co-estrella.elegida .co-punto{fill:var(--accent);transform:scale(1.45)}
+.co-estrella:focus-visible .co-halo{stroke:var(--j-c);stroke-width:.9}
+@media (prefers-color-scheme:dark){.co-estrella:focus-visible .co-halo{stroke:#fff}}
+.co-chispa{position:absolute;z-index:2;pointer-events:none;font-size:1.5rem;line-height:1;color:var(--destello);transform:translate(-50%,-50%);
+  text-shadow:0 0 10px color-mix(in srgb,var(--destello) 70%,transparent);animation:co-chispa 1.2s var(--salida) forwards}
+.co-chispa.yo{color:var(--accent)}.co-chispa.otro{color:var(--tinta-b)}
+@keyframes co-chispa{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(0)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%) scale(1.6) rotate(90deg)}}
+.co-dice{margin:0;font-family:var(--j-num);font-weight:600;font-size:1rem;line-height:1.25;color:var(--fg);text-wrap:balance}
+.co-dice.yo{color:var(--accent)}
+.co-ayuda{margin:-6px 0 0;font-size:.76rem;color:var(--muted);max-width:32ch}
+.co-final{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:360px}
+.co-marcador{margin:0;display:flex;align-items:baseline;gap:12px;font-family:var(--j-num)}
+.co-marcador span{font-size:2.8rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.co-marcador .yo{color:var(--accent)}.co-marcador .otro{color:var(--tinta-b)}
+.co-marcador small{font-size:.85rem;font-weight:600;color:var(--muted)}
+.co-muestra{width:100%;max-width:240px}
+.co-muestra svg{display:block;width:100%;height:auto}
+
+/* ---------- teléfonos angostos (320 px) ---------- */
+@media (max-width:360px){
+  .du-cuerpo{padding:12px 8px 8px}
+  .du-persona-txt b{font-size:1.15rem}
+  .du-centro{font-size:.78rem;max-width:7em}
+  .si-postal,.si-revela,.si-sellada{padding:18px 10px 14px}
+  .si-pregunta{font-size:1.12rem}
+  .si-sello{min-height:84px;font-size:.78rem}
+  .si-matasellos{width:96px;height:96px;margin:-48px 0 0 -48px}
+  .ca-hoja,.ca-carta{padding-right:12px}
+  .ca-renglon textarea.ca-linea,.ca-texto{font-size:1.42rem}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .du-puntos i,.co-linea.en-camino{animation:none}
+  .du-puntos i{opacity:.7}
+  .si-revela.entra *,.ca-carta.desdobla *,.co-tri.nuevo,.ca-hoja.doblando{animation:none!important}
+}

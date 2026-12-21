@@ -1189,7 +1189,7 @@
       if (esp.length) {
         c.classList.add("especial");
         const em = document.createElement("em"); em.textContent = esp.map((x) => x.e.emoji).join(""); c.append(em);
-        c.setAttribute("aria-label", `${d}: ${esp.map((x) => textoEspecial(x.e, x.f, k, false)).join(", ")}`);
+        c.setAttribute("aria-label", `${d}: ${esp.map((x) => textoEspecial(x.e, x.f, k)).join(", ")}`);
       }
       if (marcas[k]) { const dots = document.createElement("i"); dots.textContent = "•".repeat(Math.min(3, marcas[k].length)); c.append(dots); }
       c.addEventListener("click", () => { diaSel = diaSel === k ? null : k; renderCal(); });
@@ -1221,7 +1221,7 @@
     especiales.forEach((x) => {
       const li = document.createElement("li"); li.className = "especial";
       const a = document.createElement("strong"), b = document.createElement("span");
-      a.textContent = textoEspecial(x.e, x.f, x.k, false);
+      a.textContent = textoEspecial(x.e, x.f, x.k);
       b.textContent = x.e.clave === "novios" ? "Día especial de cada mes · les llega un aviso a los dos" : "El día que se conocieron · les llega un aviso a los dos";
       if (!diaSel) b.textContent = `${fechaCorta(x.k + "T12:00:00Z", "UTC")} · ${b.textContent}`;
       li.append(a, b); list.append(li);
@@ -1384,11 +1384,12 @@
     try { fecha = new Date().toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long", timeZone: miTz() }); } catch (err) {}
     $("ritual-fecha").textContent = fecha;
     $("ritual-saludo").textContent = `${s}, ${perfil.nombre} ${e}`;
-    // cuánto llevamos (o el texto del día especial, si hoy es 8)
-    const j = $("ritual-juntos"), l = textoDesde(ESPECIALES[0], pareja.desde);
-    j.hidden = !l;
-    if (l && l.hoy) j.textContent = l.texto;
-    else if (l) { const n = diasEntre(pareja.desde, hoy); j.innerHTML = `Llevamos <b>${n.toLocaleString("es")}</b> ${n === 1 ? "día" : "días"} de novios 💞`; }
+    // cuánto llevamos de novios, o lo que cumplimos si hoy es 5 u 8 (con el mismo día que los matasellos)
+    const j = $("ritual-juntos"), nd = diaNuestro(), desde = pareja.desde && pareja.desde <= nd ? pareja.desde : null;
+    const cumple = ESPECIALES.find((x) => { const f = pareja[x.campo]; return f && (f === nd || esEspecial(f, nd)); });
+    j.hidden = !cumple && !desde;
+    if (cumple) j.textContent = celebracion(cumple, pareja[cumple.campo], nd);
+    else if (desde) { const n = diasEntre(desde, nd); j.innerHTML = `Llevamos <b>${n.toLocaleString("es")}</b> ${n === 1 ? "día" : "días"} de novios 💞`; }
     // cuánto falta para vernos
     const f = $("ritual-falta"), dias = proximo ? diasEntre(hoy, claveDia(proximo.inicio, miTz())) : null;
     const seg = proximo && proximo.hora_exacta ? segundosPara(proximo) : 0; // 0: sin hora exacta (o ya llegó)
@@ -1425,7 +1426,7 @@
   function cerrarRitual() {
     const r = $("ritual"); if (r.hidden || r.classList.contains("fuera")) return;
     r.classList.add("fuera"); document.body.classList.remove("sin-scroll");
-    setTimeout(() => { r.hidden = true; r.classList.remove("fuera"); }, 600);
+    setTimeout(() => { r.hidden = true; r.classList.remove("fuera"); mirarSellos(); }, 600);
     lluvia("💗", 20);
   }
   $("ritual-entrar").addEventListener("click", cerrarRitual);
@@ -1462,7 +1463,8 @@
     };
     let meses = (y2 - y1) * 12 + (m2 - m1);
     if (sumar(meses) > hasta) meses--;
-    return { a: Math.floor(meses / 12), m: meses % 12, d: diasEntre(sumar(meses), hasta) };
+    // l: cuántos días tiene este mes nuestro (del último 5 al próximo 5, por ejemplo)
+    return { a: Math.floor(meses / 12), m: meses % 12, d: diasEntre(sumar(meses), hasta), l: diasEntre(sumar(meses), sumar(meses + 1)) };
   }
   // "1 año, 3 meses y 4 días"
   const unir = (p) => (p.length > 1 ? p.slice(0, -1).join(", ") + " y " + p[p.length - 1] : p[0]);
@@ -1478,31 +1480,27 @@
   const esEspecial = (fecha, k) => { const [y, m, d] = k.split("-").map(Number); return k > fecha && d === diaDelMes(fecha, y, m); };
   // Los especiales que caen en el día k: [{ e, f }]
   const especialesDe = (k) => ESPECIALES.map((e) => ({ e, f: pareja[e.campo] })).filter((x) => x.f && esEspecial(x.f, k));
-  // Texto de un día especial (hoy o en el calendario)
-  function textoEspecial(e, fecha, k, hoy) {
-    const { a, m } = duracion(fecha, k), t = tiempo(a, m, 0), redondo = m === 0;
-    const uno = (a === 1 && m === 0) || (a === 0 && m === 1);
-    if (e.clave === "novios") {
-      if (!hoy) return `${e.emoji} ${t} de novios`;
-      return redondo ? `🎉 ¡Hoy cumplen ${t} de novios!` : `${e.emoji} ¡Feliz mesiversario! Hoy cumplen ${t} de novios`;
-    }
-    if (!hoy) return `${e.emoji} ${t} desde que se conocieron`;
-    return `${redondo ? "🎉" : e.emoji} Hoy ${uno ? "se cumple" : "se cumplen"} ${t} desde que se conocieron`;
+  // Texto de un día especial en el calendario
+  function textoEspecial(e, fecha, k) {
+    const { a, m } = duracion(fecha, k), t = tiempo(a, m, 0);
+    return e.clave === "novios" ? `${e.emoji} ${t} de novios` : `${e.emoji} ${t} desde que se conocieron`;
   }
-  // Línea normal: "Novios hace 2 meses y 15 días · 76 días"
-  function textoDesde(e, fecha) {
-    const hoy = diaHoy();
-    if (!fecha || fecha > hoy) return null;
-    if (esEspecial(fecha, hoy)) return { hoy: true, texto: textoEspecial(e, fecha, hoy, true) };
-    const total = diasEntre(fecha, hoy);
-    if (total === 0) return { hoy: true, texto: e.clave === "novios" ? "💞 Hoy empieza lo nuestro" : "💫 Hoy se conocieron" };
-    const { a, m, d } = duracion(fecha, hoy), t = tiempo(a, m, d);
-    const extra = a || m ? ` · ${total.toLocaleString("es")} días` : "";
-    return { hoy: false, texto: e.clave === "novios" ? `💞 Novios hace ${t}${extra}` : `💫 Se conocieron hace ${t}` };
+  // El día en que lo cumplimos (o el primer día), dicho por los dos: "¡Hoy cumplimos 7 meses de conocernos! 💫"
+  function celebracion(e, fecha, k) {
+    if (fecha === k) return e.clave === "novios" ? "Hoy empieza lo nuestro 💞" : "Hoy nos conocimos 💫";
+    const { a, m } = duracion(fecha, k), t = tiempo(a, m, 0);
+    // (el salto de línea separa el «¡Feliz…!» en el Inicio; en el saludo del día queda como un espacio)
+    if (e.clave === "novios") return m ? `¡Feliz mesiversario!\nHoy cumplimos ${t} de novios 💗` : `¡Feliz aniversario!\nHoy cumplimos ${t} de novios 🎉`;
+    return `¡Hoy cumplimos ${t} de conocernos! ${m ? "💫" : "🎉"}`;
   }
+  // El día de los contadores es el mismo en los dos teléfonos: el de la pregunta del día, que cambia a medianoche de
+  // quien vive más al oeste (Ecuador). Así el 5 y el 8 empiezan y terminan a la vez para los dos (en Chile, a las 2:00
+  // o a la 1:00 en invierno) y nadie ve un número distinto al del otro. Los meses van por calendario: del 5 al 5, del
+  // 8 al 8 (en un mes sin ese día, el último del mes).
+  const diaNuestro = () => diaPregunta();
   // El próximo día especial (sin contar hoy)
-  function proximoEspecial() {
-    const hoy = diaHoy(); let mejor = null;
+  function proximoEspecial(hoy = diaHoy()) {
+    let mejor = null;
     ESPECIALES.forEach((e) => {
       const f = pareja[e.campo]; if (!f) return;
       let [y, m] = hoy.split("-").map(Number);
@@ -1530,28 +1528,85 @@
       || (ev.hora_exacta && !ev.fin && ms(ev.inicio) >= t - (ev.tipo === "viaje" ? DIA : DIA / 8))) || null;
     renderJuntos();
   }
-  function renderJuntos() {
-    const lineas = [["juntos", ESPECIALES[0], pareja.desde], ["conocidos-txt", ESPECIALES[1], pareja.conocidos]];
-    let hoyEspecial = null;
-    lineas.forEach(([id, e, fecha]) => {
-      const l = textoDesde(e, fecha), p = $(id);
-      p.hidden = !l; if (!l) return;
-      p.textContent = l.texto; p.classList.toggle("hoy", l.hoy);
-      if (l.hoy) hoyEspecial = hoyEspecial || e.clave;
+  // ---------- cuánto llevamos: los matasellos de conocernos y de novios ----------
+  // El número son los meses (el primer mes, los días); el anillo, un puntito por cada día de este mes nuestro: se va
+  // llenando y el de hoy es más grande. El 5 y el 8 ese matasellos se estampa en dorado.
+  const SELLOS = [{ e: ESPECIALES[1], id: "sello-conocidos" }, { e: ESPECIALES[0], id: "sello-novios" }];
+  const ESTRELLA = "M0-5.5 1.35-1.86 5.23-1.7 2.19.71 3.23 4.45 0 2.3-3.23 4.45-2.19.71-5.23-1.7-1.35-1.86Z";
+  const CORAZON = "M12 21c-5.3-3.8-9-7.3-9-11.6A4.8 4.8 0 0 1 12 6.8a4.8 4.8 0 0 1 9 2.6C21 13.7 17.3 17.2 12 21Z";
+  function tintaSello(estrella, n, d, cumple) {
+    let s = '<circle class="sello-aro" cx="60" cy="60" r="56"/><circle class="sello-aro fino" cx="60" cy="60" r="42.5"/>';
+    for (let i = 0; i < n; i++) { // el mes empieza arriba, a las doce, y avanza como el reloj
+      const a = ((i + 0.5) / n) * 2 * Math.PI - Math.PI / 2, lleno = cumple || i < d, hoy = !cumple && i === d - 1;
+      s += `<circle class="${lleno ? "lleno" : "falta"}${hoy ? " hoy" : ""}" style="--i:${i}" cx="${(60 + 49.5 * Math.cos(a)).toFixed(2)}" cy="${(60 + 49.5 * Math.sin(a)).toFixed(2)}" r="${hoy ? 3 : 1.9}"/>`;
+    }
+    return s + (estrella ? `<path class="sello-signo" transform="translate(60 29)" d="${ESTRELLA}"/>`
+      : `<path class="sello-signo" transform="translate(60 29.5) scale(.5) translate(-12 -13.9)" d="${CORAZON}"/>`);
+  }
+  // El matasellos del día se estampa cuando de verdad se ve: no detrás del saludo del día ni más abajo en la pantalla
+  const porEstampar = new Set();
+  const ojoSellos = "IntersectionObserver" in window
+    ? new IntersectionObserver((vs) => vs.forEach((v) => v.isIntersecting && estampar(v.target)), { threshold: 0.6 }) : null;
+  function estampar(marca) {
+    if (!porEstampar.has(marca) || !$("ritual").hidden) return;
+    porEstampar.delete(marca); if (ojoSellos) ojoSellos.unobserve(marca);
+    if (pocoMovimiento() || !marca.isConnected) return;
+    marca.classList.add("estampa"); setTimeout(() => marca.classList.remove("estampa"), 1900);
+  }
+  // al cerrar el saludo del día se vuelve a mirar (el observador solo avisa cuando algo cambia)
+  const mirarSellos = () => porEstampar.forEach((m) => { if (ojoSellos) { ojoSellos.unobserve(m); ojoSellos.observe(m); } else estampar(m); });
+  let sellosPintados = "";
+  const estampados = new Set(); // una vez por día y por matasellos
+  function renderSellos() {
+    const hoy = diaNuestro(), mio = diaHoy(), clave = [hoy, mio, pareja.conocidos, pareja.desde].join("|");
+    if (clave === sellosPintados) return; // se repinta solo si cambió el día o una fecha
+    sellosPintados = clave;
+    const fiestas = [];
+    let anios = false;
+    SELLOS.forEach(({ e, id }) => {
+      const f = pareja[e.campo], el = $(id);
+      el.hidden = !f || f > hoy; if (el.hidden) return;
+      const { a, m, d, l } = duracion(f, hoy), meses = a * 12 + m, cumple = f === hoy || esEspecial(f, hoy);
+      el.querySelector(".sello-num b").textContent = (meses || d).toLocaleString("es");
+      el.querySelector(".sello-num small").textContent = meses ? (meses === 1 ? "mes" : "meses") : d === 1 ? "día" : "días";
+      const dias = el.querySelector(".sello-dias");
+      dias.textContent = cumple && meses ? "¡justo hoy!" : meses && d ? `y ${plural(d, "día", "días")}` : "";
+      if (a) { const s = document.createElement("span"); s.textContent = `(${tiempo(a, m, 0)})`; dias.append(s); anios = true; }
+      const marca = el.querySelector(".sello-marca");
+      el.querySelector(".sello-tinta").innerHTML = tintaSello(e.clave === "conocidos", l, d, cumple);
+      el.classList.toggle("cumple", cumple);
+      if (cumple) {
+        fiestas.push(e);
+        if (!estampados.has(id + hoy)) { estampados.add(id + hoy); porEstampar.add(marca); mirarSellos(); }
+      } else porEstampar.delete(marca);
     });
-    const prox = proximoEspecial(), np = $("especial-prox");
+    const ves = SELLOS.filter((s) => !$(s.id).hidden).length;
+    $("sellos").hidden = !ves;
+    $("sellos").classList.toggle("anios", anios); // con los años abajo: los dos rótulos a la misma altura
+    document.querySelector(".sellos-ondas").hidden = ves < 2;
+    const h = $("sellos-hoy");
+    h.hidden = !fiestas.length;
+    h.textContent = fiestas.map((e) => celebracion(e, pareja[e.campo], hoy)).join("\n");
+    // lo que viene: "En 3 días, el martes 8, cumplimos 4 meses de novios 💗"
+    const prox = proximoEspecial(hoy), np = $("especial-prox");
     np.hidden = !prox;
     if (prox) {
-      const dias = diasEntre(diaHoy(), prox.k);
-      np.textContent = `Próximo día especial: ${textoEspecial(prox.e, prox.f, prox.k, false)} · ${fechaCorta(prox.k + "T12:00:00Z", "UTC")} · ${dias === 1 ? "mañana" : "en " + plural(dias, "día", "días")}`;
+      const dias = diasEntre(hoy, prox.k), { a, m } = duracion(prox.f, prox.k);
+      const dia = new Date(prox.k + "T12:00:00Z").toLocaleDateString("es", { weekday: "long", day: "numeric", timeZone: "UTC" });
+      // (en Chile el día cambia antes: ahí ya es mañana, pero para los dos todavía no)
+      const cuando = dias > 1 ? `En ${dias} días, el ${dia},` : mio >= prox.k ? "En un ratito" : "Mañana";
+      np.textContent = `${cuando} cumplimos ${tiempo(a, m, 0)} ${prox.e.clave === "novios" ? "de novios" : "de conocernos"} ${prox.e.emoji}`;
     }
     $("juntos-poner").hidden = !!(pareja.desde || pareja.conocidos);
-    // Un día especial se celebra con una lluvia de corazones, una vez por día
-    if (hoyEspecial) {
-      const clave = "celebrado-" + diaHoy();
-      let ya = false; try { ya = localStorage.getItem(clave) === "1"; localStorage.setItem(clave, "1"); } catch (e) {}
-      if (!ya) setTimeout(() => lluvia(hoyEspecial === "novios" ? "💗" : "💫", 18), 600);
+    // Un día especial se celebra con una lluvia de corazones, una vez por día en cada teléfono
+    if (fiestas.length) {
+      const c = "celebrado-" + hoy;
+      let ya = false; try { ya = localStorage.getItem(c) === "1"; localStorage.setItem(c, "1"); } catch (e) {}
+      if (!ya) setTimeout(() => lluvia(fiestas.some((e) => e.clave === "novios") ? "💗" : "💫", 18), 600);
     }
+  }
+  function renderJuntos() {
+    renderSellos();
 
     const num = $("heart-num");
     num.hidden = $("cuenta").hidden = !proximo;

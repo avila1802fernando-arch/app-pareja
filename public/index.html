@@ -238,10 +238,24 @@
         <p class="small-note" id="espera-txt"></p>
         <button type="button" class="link cuenta-poner" id="cuenta-poner" hidden><svg class="ico" aria-hidden="true"><use href="#i-reloj"/></svg><span id="cuenta-poner-txt"></span></button>
       </div>
-      <div class="fechas">
-        <p class="juntos" id="juntos" hidden></p>
-        <p class="juntos conocidos" id="conocidos-txt" hidden></p>
-        <p class="small-note" id="especial-prox" hidden></p>
+      <!-- Cuánto llevamos: un matasellos por fecha (conocernos y novios) unidos por las ondas del correo. El número son
+           los meses; el anillo de puntitos, los días de este mes, que se llena hasta el próximo 5 u 8 -->
+      <div class="sellos" id="sellos" hidden>
+        <p class="sellos-hoy mano" id="sellos-hoy" hidden></p>
+        <div class="sellos-fila">
+          <div class="sello" id="sello-conocidos" hidden>
+            <div class="sello-marca"><svg class="sello-tinta" viewBox="0 0 120 120" aria-hidden="true"></svg><p class="sello-num"><b></b><small></small></p></div>
+            <p class="sello-dias"></p>
+            <p class="sello-de">de conocernos</p>
+          </div>
+          <span class="sellos-ondas" aria-hidden="true"></span>
+          <div class="sello" id="sello-novios" hidden>
+            <div class="sello-marca"><svg class="sello-tinta" viewBox="0 0 120 120" aria-hidden="true"></svg><p class="sello-num"><b></b><small></small></p></div>
+            <p class="sello-dias"></p>
+            <p class="sello-de">de novios</p>
+          </div>
+        </div>
+        <p class="small-note sellos-prox" id="especial-prox" hidden></p>
       </div>
       <p class="frase-dia" id="frase-dia"></p>
       <button type="button" class="link" id="juntos-poner" hidden>¿Desde cuándo son novios? Agrégalo</button>
@@ -531,6 +545,7 @@
           <p><b>El corazón:</b> tócalo y le mandas besitos que le aparecen volando en su pantalla. <b>Mantenlo presionado</b> y le mandas tu latido: si tiene la app abierta, su corazón late con el tuyo (en Android su teléfono vibra; el iPhone no deja que las apps web vibren, así que ahí suena un «tum-tum» suavecito si no está en silencio). Si no la tiene abierta, le llega un aviso. Si los dos lo mantienen a la vez, aparece "Sus corazones laten juntos".</p>
           <p><b>El número dentro del corazón</b> son los días que faltan para su próximo viaje o cita del calendario. La barrita muestra cuánto de la espera ya pasó. En el último mes la barrita se vuelve un camino: tu puntito y el suyo se acercan un poco cada día. En la última semana el corazón se pone dorado y los días se van tachando solos hasta el día en que se ven.</p>
           <p><b>La hora exacta:</b> debajo, toca <b>«Pon la hora exacta»</b> y sale una cuenta regresiva con días, horas, minutos y segundos. Eliges de qué lugar es la hora que escribes (la del pasaje de avión es la de donde aterriza) y cada uno ve la suya. Es la misma cuenta para los dos: si uno la cambia, al otro le cambia al instante. Se puede cambiar o quitar cuando quieran, también desde el calendario, en el viaje o la cita.</p>
+          <p><b>Cuánto llevamos:</b> más abajo hay dos matasellos, uno con los meses que llevan desde que se conocieron y otro con los meses de novios. Los puntitos de alrededor son los días del mes: se van llenando hasta el próximo 5 o el próximo 8, y ese día el matasellos se estampa en dorado. Los dos ven siempre el mismo número: el día cambia a la medianoche de Ecuador, igual que la pregunta del día.</p>
           <p><b>Relojes:</b> la hora de cada uno y la diferencia. De noche aparece la luna que los dos están viendo.</p>
           <p><b>Dormir juntos 🌙:</b> cuando te vayas a dormir toca <b>«Me voy a dormir»</b> y le llega un aviso. Si los dos están acostados se ve su nochecita: los dos tapaditos, cuánto llevan durmiendo juntos y la hora de cada uno. Al despertar toca <b>«Buenos días ☀️»</b> y, si quieres, cuéntale qué soñaste. Se cuentan las noches que durmieron juntos y la racha de noches seguidas.</p>
           <p><b>Señales:</b> te extraño, abrazo, beso, pienso en ti, buen día y buenas noches. Le llegan como notificación, con vibración.</p>

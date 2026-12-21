@@ -301,10 +301,48 @@ button.cuenta-poner{display:inline-flex;align-items:center;justify-content:cente
 .hora-previa b{font-weight:700}
 .hora-msg{font-size:.85rem;font-weight:700;color:var(--accent)}
 .hora-msg:empty{display:none}
-.fechas{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:-6px;text-align:center}
-.juntos{font-family:var(--hand);font-weight:500;font-size:1.4rem;text-align:center;line-height:1.15}
-.juntos.conocidos{font-size:1.2rem;color:var(--muted)}
-.juntos.hoy{color:var(--accent);font-size:1.6rem}
+/* ===== Cuánto llevamos: dos matasellos (conocernos y novios) unidos por las ondas de la máquina de correo =====
+   Son solo tinta sobre la tarjeta, sin papel propio: así no compiten con el pase de abordar de la cuenta regresiva.
+   El número son los meses; el anillo de puntitos, los días de este mes nuestro (del 5 al 5, del 8 al 8), con el de
+   hoy más grande. El 5 y el 8 ese matasellos se estampa en dorado, el color de los momentos (como en la última
+   semana): cae como un timbre y los puntitos se prenden uno tras otro. Con menos movimiento queda puesto, sin caer. */
+.sellos{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:-4px;text-align:center}
+.sellos-hoy{font-size:1.6rem;line-height:1.1;color:var(--accent);white-space:pre-line;text-wrap:balance;max-width:24ch}
+.sellos-fila{--tam:clamp(90px,28vw,112px);display:flex;justify-content:center;align-items:flex-start;width:100%;max-width:360px}
+.sello{flex:none;width:calc(var(--tam) + 14px);display:flex;flex-direction:column;align-items:center;gap:3px}
+.sello-marca{--giro:-5deg;position:relative;isolation:isolate;width:var(--tam);height:var(--tam);margin-bottom:3px;transform:rotate(var(--giro))}
+#sello-novios .sello-marca{--giro:4deg}
+.sello-tinta{display:block;width:100%;height:100%;overflow:visible}
+.sello-aro{fill:none;stroke:var(--accent);stroke-width:2.6}
+.sello-aro.fino{stroke-width:1.2}
+.sello-tinta .falta{fill:color-mix(in srgb,var(--accent) 24%,transparent)}
+.sello-tinta .lleno,.sello-signo{fill:var(--accent)}
+.sello-num{position:absolute;inset:0;margin:0;padding-top:14%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}
+.sello-num b{font-family:var(--display);font-weight:500;font-size:calc(var(--tam) * .32);line-height:.95;letter-spacing:-.02em;color:var(--accent);font-variant-numeric:lining-nums tabular-nums}
+.sello-num small{font-size:.68rem;font-weight:700;color:var(--muted)}
+.sello-dias{min-height:1.25em;font-size:.78rem;font-weight:700;line-height:1.25;color:var(--muted)}
+.sello-dias span{display:block;font-weight:600}
+.sellos.anios .sello-dias{min-height:2.5em}
+.sello-de{font-family:var(--hand);font-weight:600;font-size:1.3rem;line-height:1;color:var(--fg)}
+/* las ondas van a la altura del centro de los matasellos, sin tocarlos */
+.sellos-ondas{flex:1 1 0;min-width:24px;max-width:150px;height:30px;margin:calc((var(--tam) - 30px) / 2) 3px 0;background:var(--accent);opacity:.6;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 30'%3E%3Cpath d='M0 4.5q4.5-3.2 9 0t9 0M0 11.5q4.5-3.2 9 0t9 0M0 18.5q4.5-3.2 9 0t9 0M0 25.5q4.5-3.2 9 0t9 0' fill='none' stroke='black' stroke-width='1.7'/%3E%3C/svg%3E") repeat-x 0 0/18px 30px;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 30'%3E%3Cpath d='M0 4.5q4.5-3.2 9 0t9 0M0 11.5q4.5-3.2 9 0t9 0M0 18.5q4.5-3.2 9 0t9 0M0 25.5q4.5-3.2 9 0t9 0' fill='none' stroke='black' stroke-width='1.7'/%3E%3C/svg%3E") repeat-x 0 0/18px 30px}
+.sellos-prox{max-width:34ch;text-wrap:balance}
+/* el día que cumplimos: tinta dorada y un resplandor detrás */
+.sello.cumple .sello-aro{stroke:var(--destello)}
+.sello.cumple .sello-tinta .lleno,.sello.cumple .sello-signo{fill:var(--destello)}
+.sello.cumple .sello-de,.sello.cumple .sello-dias{color:var(--accent)}
+.sello.cumple .sello-marca::before{content:"";position:absolute;inset:-16%;z-index:-1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--destello) 40%,transparent),color-mix(in srgb,var(--destello) 10%,transparent) 70%,transparent)}
+.sello-marca.estampa{animation:estampar .62s both}
+.sello-marca.estampa .lleno{transform-box:fill-box;transform-origin:center;animation:prender .32s var(--salida) both;animation-delay:calc(.5s + var(--i) * 22ms)}
+@keyframes estampar{
+  0%{opacity:0;transform:rotate(calc(var(--giro) - 16deg)) scale(1.55);animation-timing-function:cubic-bezier(.55,0,.9,.45)}
+  55%{opacity:1;transform:rotate(var(--giro)) scale(.93);animation-timing-function:var(--resorte)}
+  100%{opacity:1;transform:rotate(var(--giro)) scale(1)}}
+@keyframes prender{from{opacity:0;transform:scale(0)}}
+@media (prefers-reduced-motion:reduce){.sello-marca.estampa,.sello-marca.estampa .lleno{animation:none}}
 .celda-mes.especial{border-color:var(--accent-soft);background:linear-gradient(160deg,var(--accent-soft),var(--blush))}
 .celda-mes em{font-style:normal;font-size:.7rem;line-height:1}
 .prox li.especial{cursor:default}

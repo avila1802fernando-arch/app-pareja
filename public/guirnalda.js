@@ -1,16 +1,25 @@
 // La guirnalda de la espera: rodea el corazón del Inicio y se pone más linda cada día, hasta que se ven.
 //
-// Son 100 flores, una por cada uno de los últimos 100 días. Por la izquierda suben rosas de Ecuador y por la derecha,
-// copihues de Chile; arriba, donde se juntan, hay un girasol cerrado que se abre el día en que se ven. Lo que falta son
-// botones: hay tantos como días. Las flores de un 5 o un 8 son de las que casi no se ven: rosa dorada y copihue blanco.
+// Se abre una flor por día. La primera fue en la Nochebuena de 2026 (EMPIEZA) y la última, la víspera del viaje: si el
+// viaje cambia de fecha, las que ya se abrieron siguen abiertas y las demás se reparten. (Para un viaje mucho más lejano,
+// empieza cien días antes.) Por la izquierda suben rosas de Ecuador y por la derecha, copihues de Chile; arriba, donde
+// se juntan, hay un girasol cerrado que se abre el día en que se ven. Lo que falta son botones. Las flores de un 5 o un 8 son de las que casi no se ven: rosa dorada y copihue blanco.
 // Además, en el último mes se prende una luz por día y en la última semana el girasol se va abriendo.
 //
 // Este archivo solo dibuja: no consulta nada ni tiene temporizadores. Lo llama app.js (pintarGuirnalda) una vez por día.
 // Va en muchos SVG chicos (un ramito de tres flores cada uno) y no en uno grande: así, al crecer, el teléfono solo mueve
-// pedacitos ya dibujados. Con un solo SVG había que volver a pintar las cien flores en cada cuadro.
+// pedacitos ya dibujados. Con un solo SVG había que volver a pintar todas las flores en cada cuadro.
 (() => {
-  const TOTAL = 100, LUCES = 30, SEMANA = 7;
-  const C = 150, R = 101, INICIO = 13, PASO = 3.05; // centro y radio del tallo (en un dibujo de 300 × 300) y ángulos
+  const EMPIEZA = "2026-12-24", LUCES = 30, SEMANA = 7;
+  const C = 150, R = 101, INICIO = 17.5; // centro y radio del tallo (en un dibujo de 300 × 300) y dónde va la primera flor
+  const enDias = (dia) => { const [y, m, d] = dia.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+  // Cuántos días dura la guirnalda de un viaje, con el del girasol: el primero faltan total - 1 y el último, 0
+  const total = (dia) => { const n = enDias(dia) - enDias(EMPIEZA) + 1; return n > 130 ? 100 : Math.max(1, n); };
+  // Un lugar por día; si la espera es corta van 60 y se abren varias por día, para que la corona igual se llene
+  function reparto(dias, dia) {
+    const T = total(dia), N = T - 1, S = Math.max(60, N);
+    return { T, S, abiertas: dias <= 0 ? S : Math.max(0, Math.floor(((T - dias) * S) / N)), faltanEn: (k) => T - Math.ceil((k * N) / S) };
+  }
   // Un azar que siempre da lo mismo: la guirnalda es idéntica en los dos teléfonos y no se mueve de un día a otro
   const azar = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const f = (n) => Number(n.toFixed(2));
@@ -39,10 +48,10 @@
   </defs>`;
 
   // ---------- qué flor es cada una ----------
-  // La flor k (de 1 a 99) se abre cuando faltan 100 - k días; la 100 es el girasol
+  // La última que se abrió cuando faltan esos días
   const diaDelMes = (dia, faltan) => { const [y, m, d] = dia.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d - faltan)).getUTCDate(); };
   function florDe(dias, dia) {
-    const k = TOTAL - dias;
+    const k = reparto(dias, dia).abiertas;
     if (k < 1) return null;
     if (dias <= 0) return { tipo: "girasol", nuestra: false };
     const n = diaDelMes(dia, dias);
@@ -71,7 +80,8 @@
   // ---------- la guirnalda de un día ----------
   // caja: el elemento donde va; dias: los que faltan (0 = hoy se ven); dia: el día en que se ven, "2027-03-01"
   function pintar(caja, { dias, dia }) {
-    const abiertas = Math.min(TOTAL, Math.max(0, TOTAL - dias));
+    const { T, S, abiertas, faltanEn } = reparto(dias, dia);
+    const PASO = 293 / S, grande = Math.min(1.25, Math.sqrt(99 / S)); // con menos flores, cada una es más grande
     const angDe = (k) => INICIO + Math.floor((k - 1) / 2) * PASO;
     // hasta dónde va el tallo de cada lado
     const hasta = (lado) => (dias <= 0 ? 178 : Math.max(9, INICIO + (Math.floor((abiertas - (lado < 0 ? 1 : 2)) / 2) + 1) * PASO));
@@ -80,28 +90,28 @@
 
     [-1, 1].forEach((lado) => {
       const rosa = lado < 0, ramo = {}; // las flores de este lado, de a tres
-      for (let k = rosa ? 1 : 2; k < TOTAL; k += 2) {
+      for (let k = rosa ? 1 : 2; k <= S; k += 2) {
         const j = Math.floor((k - 1) / 2), ang = angDe(k), falta = k - abiertas;
-        const fila = [0, 13.5, -12.5][j % 3] + (azar(k) - 0.5) * 4, dm = diaDelMes(dia, TOTAL - k), nuestra = dm === 5 || dm === 8;
+        const fila = [0, 13.5, -12.5][j % 3] + (azar(k) - 0.5) * 4, dm = diaDelMes(dia, faltanEn(k)), nuestra = dm === 5 || dm === 8;
         const clase = `${rosa ? "rosa" : "copihue"} ${nuestra ? "nuestra" : "t" + Math.floor(azar(k + 500) * 3)}`;
         if (falta > 0) { // todavía es un botón, pegadito al tallo; los de los próximos días ya se están hinchando
           const [x, y] = punto(lado, ang, onda(ang) + fila * 0.55), cerca = Math.max(0, 1 - (falta - 1) / 8);
           const giro = (rosa ? lado * (180 - ang) + (fila < 0 ? 180 : 0) : 0) + (azar(k + 90) - 0.5) * (rosa ? 50 : 46);
-          botones += `<use href="#gn-boton-${rosa ? "rosa" : "copihue"}" class="gn-boton ${clase}" transform="translate(${f(x)} ${f(y)}) rotate(${f(giro)}) scale(${f(0.4 + 0.42 * cerca)})" opacity="${f(0.5 + 0.5 * cerca)}"/>`;
+          botones += `<use href="#gn-boton-${rosa ? "rosa" : "copihue"}" class="gn-boton ${clase}" transform="translate(${f(x)} ${f(y)}) rotate(${f(giro)}) scale(${f((0.4 + 0.42 * cerca) * grande)})" opacity="${f(0.5 + 0.5 * cerca)}"/>`;
           continue;
         }
         // abierta: la de hoy se luce; las de los últimos días son un poquito más chicas y terminan de crecer en cinco días
         const [x, y] = punto(lado, ang, onda(ang) + fila), crecio = falta ? Math.min(1, 0.8 - falta * 0.04) : 1.06;
-        const tam = (rosa ? 0.98 : 0.94) * (0.9 + azar(k + 40) * 0.26) * crecio, giro = rosa ? azar(k + 7) * 72 : (azar(k + 7) - 0.5) * 40 - lado * 8;
+        const tam = (rosa ? 0.98 : 0.94) * (0.9 + azar(k + 40) * 0.26) * crecio * grande, giro = rosa ? azar(k + 7) * 72 : (azar(k + 7) - 0.5) * 40 - lado * 8;
         const flor = `<g class="gn-flor ${clase}" transform="translate(${f(x)} ${f(y)}) rotate(${f(giro)}) scale(${f(tam)})"><use href="#gn-${rosa ? "rosa" : "copihue"}"/></g>`;
         if (!falta && dias > 0) {
           espera = 0.75 + (1.9 * ang) / 180; // se abre al final, cuando la guirnalda ya llegó hasta ella
-          hoy = capa(x, y, 54, `<circle cx="${f(x)}" cy="${f(y)}" r="27" fill="url(#gn-brillo)"/>`, "gn-luz-hoy") + capa(x, y, 40, flor, "gn-hoy");
+          hoy = capa(x, y, 60, `<circle cx="${f(x)}" cy="${f(y)}" r="30" fill="url(#gn-brillo)"/>`, "gn-luz-hoy") + capa(x, y, 48, flor, "gn-hoy");
         } else { const g = Math.floor(j / 3); (ramo[g] = ramo[g] || []).push([j % 3 ? 0 : 1, flor, ang]); } // (la del medio, encima)
       }
       Object.values(ramo).forEach((fs) => {
         const ang = fs.reduce((n, x) => n + x[2], 0) / fs.length, [x, y] = punto(lado, ang, R);
-        ramos += capa(x, y, 60, fs.sort((a, b) => a[0] - b[0]).map((z) => z[1]).join(""), "", ang / 180);
+        ramos += capa(x, y, 72, fs.sort((a, b) => a[0] - b[0]).map((z) => z[1]).join(""), "", ang / 180);
       });
       // el tallo vivo y sus hojas, que asoman por los dos bordes, también por pedazos
       for (let de = 4, i = 0; de < hasta(lado); de += 16) {
@@ -127,14 +137,14 @@
     const lazo = `<g class="gn-lazo" transform="translate(${C} ${C + R + 1})"><path d="M-2 2C-6 9-11 14-17 21L-10 20-7 26C-3 18 1 10 2 3ZM2 2C6 9 11 14 17 21L10 20 7 26C3 18-1 10-2 3Z"/><path d="M0 0C-7-10-21-13-25-5-27 4-12 8 0 0ZM0 0C7-10 21-13 25-5 27 4 12 8 0 0Z"/><rect x="-4.6" y="-5" width="9.2" height="10" rx="3.4"/></g>`;
 
     const abre = dias <= 0 ? 1 : dias <= SEMANA ? (SEMANA + 1 - dias) / 9 : 0;
-    const tam = dias <= 0 ? 1.5 : dias <= SEMANA ? 1.16 + 0.03 * (SEMANA + 1 - dias) : 0.8 + 0.34 * (abiertas / (TOTAL - SEMANA - 1));
+    const tam = dias <= 0 ? 1.5 : dias <= SEMANA ? 1.16 + 0.03 * (SEMANA + 1 - dias) : 0.8 + 0.34 * Math.min(1, (T - dias) / Math.max(1, T - SEMANA - 1));
     caja.style.setProperty("--gn-espera", f(espera) + "s");
     caja.innerHTML = `<svg class="gn-capa gn-fondo" viewBox="0 0 300 300">${DEFS}<path class="gn-tallo" d="${tallo(-1, 4, 178)}"/><path class="gn-tallo" d="${tallo(1, 4, 178)}"/>${botones}</svg>`
       + verde + ramos + hoy + capa(C, C - R + 4, 110, girasol(abre, tam), dias <= 0 ? "gn-sol-abierto" : "gn-sol")
       + capa(C, C + R + 6, 64, lazo, "gn-quieta") + luces.map((x, i) => (x ? `<svg class="gn-capa gn-luces l${i}" viewBox="0 0 300 300">${x}</svg>` : "")).join("");
   }
   // Cuánta luz hay (0 a 1): sube todos los días y cada vez más rápido
-  const luz = (dias) => Math.pow(Math.min(1, Math.max(0, 1 - dias / TOTAL)), 1.6);
+  const luz = (dias, dia) => Math.pow(Math.min(1, Math.max(0, 1 - dias / total(dia))), 1.6);
 
-  window.NosotrosGuirnalda = { TOTAL, pintar, florDe, luz };
+  window.NosotrosGuirnalda = { total, pintar, florDe, luz };
 })();

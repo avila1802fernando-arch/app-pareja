@@ -1907,16 +1907,16 @@
   // dias: los que faltan según el calendario (0 = es hoy, o ya están juntos) o null si no hay a quién esperar.
   // Devuelve si se ve la guirnalda. Se redibuja solo cuando cambia el día.
   function pintarGuirnalda(dias) {
-    const hay = !!G && dias !== null && dias < G.TOTAL, nido = $("nido");
+    const dia = dias === null ? "" : claveDia(proximo.inicio, miTz()), hay = !!G && dias !== null && dias < G.total(dia), nido = $("nido");
     nido.classList.toggle("florida", hay);
     $("flor-hoy").hidden = !hay;
     if (!hay) { guirnaldaHecha = ""; $("flor-nota").hidden = true; return false; }
-    const faltan = Math.max(0, dias), dia = claveDia(proximo.inicio, miTz()), clave = `${dia} ${faltan}`;
+    const faltan = Math.max(0, dias), clave = `${dia} ${faltan}`;
     if (clave === guirnaldaHecha) return true;
     const yaSeVeia = guirnaldaHecha.startsWith(dia);
     guirnaldaHecha = clave;
     G.pintar($("guirnalda"), { dias: faltan, dia });
-    const luz = G.luz(faltan);
+    const luz = G.luz(faltan, dia);
     nido.style.setProperty("--luz", luz.toFixed(3));
     nido.style.setProperty("--oro", Math.round(80 * Math.pow(luz, 1.3)) + "%");
     $("flor-hoy").textContent = palabrasFlor(faltan, dia);
@@ -1925,7 +1925,7 @@
       : faltan > 1 ? "El girasol ya se está abriendo: termina el día en que nos vemos." : faltan ? "Mañana se abre entero el girasol." : "";
     $("flor-nota").textContent = nota; $("flor-nota").hidden = !nota;
     // la primera vez del día crece desde el lazo; si se está viendo justo cuando pasa la medianoche, se abre solo la de hoy
-    let vista = null; try { vista = localStorage.getItem("guirnalda-dia"); } catch (e) {}
+    let vista = null; try { vista = localStorage.getItem("guirnalda-vista"); } catch (e) {}
     if (vista !== diaHoy()) { if (yaSeVeia && seVeCuenta() && !porCrecer) moverGuirnalda("abre"); else crecerDeNuevo(); }
     return true;
   }
@@ -1934,6 +1934,7 @@
     if (f.tipo === "girasol") return "¡Se abrió el girasol! 🌻";
     const flor = f.tipo === "rosa" ? (f.nuestra ? "una rosa dorada" : "una rosa de Ecuador") : f.nuestra ? "un copihue blanco" : "un copihue de Chile";
     if (f.nuestra) return `Por ser ${Number(hoy.slice(8))}, hoy se abrió ${flor} ✨`;
+    if (faltan === G.total(dia) - 1) return `${md === "12-24" ? "En Nochebuena" : "Hoy"} se abrió la primera: ${flor} ${md === "12-24" ? "🎄" : "🌱"}`;
     if (md === "12-24") return `En Nochebuena se abrió ${flor} 🎄`;
     if (md === "12-25") return `En Navidad se abrió ${flor} 🎄`;
     if (md === "12-31") return `La última flor del año es ${flor} 🥂`;
@@ -1953,7 +1954,7 @@
   let guirnaldaFin = null;
   function moverGuirnalda(clase) {
     const g = $("guirnalda");
-    try { localStorage.setItem("guirnalda-dia", diaHoy()); } catch (e) {}
+    try { localStorage.setItem("guirnalda-vista", diaHoy()); } catch (e) {}
     clearTimeout(guirnaldaFin); g.classList.remove("por-crecer", "crece", "abre");
     if (pocoMovimiento()) return;
     void g.offsetWidth; g.classList.add(clase);

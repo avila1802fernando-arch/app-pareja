@@ -1,0 +1,58 @@
+/* ===== La guirnalda de la espera =====
+   Rodea el corazón del Inicio en los últimos 100 días: cada día se abre una flor (la dibuja guirnalda.js) y sube un
+   poquito la luz dorada (--luz, de 0 a 1, y --oro, cuánto dorado tiene el corazón). Los colores son los de las flores de
+   verdad: rosas de Ecuador, copihues de Chile y el girasol de los dos. */
+:root{
+  --gn-verde:#8cc199;--gn-verde-2:#4f9166;--gn-polen:#f4c84a;--gn-cinta:#fffdf8;
+  --gn-sol:#ffd257;--gn-sol-2:#f3a531;--gn-centro:#7a4726;--gn-rosa-corazon:#f0628f;--gn-luz:#f8b64a;
+}
+@media (prefers-color-scheme:dark){
+  :root{--gn-verde:#5f9e73;--gn-verde-2:#3f7a56;--gn-cinta:#f7e6ee;--gn-centro:#5a3218;--gn-rosa-corazon:#ff9ab8;--gn-luz:#ffb27a}
+}
+.nido{position:relative}
+.nido.florida{display:grid;grid-template:100%/100%;place-items:center;width:min(100%,290px);aspect-ratio:1;margin:-14px auto -12px;isolation:isolate}
+.nido.florida>.heart{grid-area:1/1}
+.nido.florida .heart{width:100%;height:auto;aspect-ratio:auto;--heart-a:color-mix(in srgb,var(--destello) var(--oro,0%),var(--gn-rosa-corazon))}
+/* el resplandor de atrás: casi no se nota al principio y al final llena la corona */
+.nido.florida::before{content:"";grid-area:1/1;width:112%;height:112%;border-radius:50%;z-index:-1;pointer-events:none;opacity:var(--luz,0);
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--gn-luz) 46%,transparent),color-mix(in srgb,var(--gn-luz) 27%,transparent) 62%,transparent)}
+.nido.florida .guirnalda{display:block}
+/* en el computador todo crece junto */
+@media (min-width:1100px){.nido.florida{width:min(100%,350px)}.nido.florida .heart svg{width:154px;height:154px}.nido.florida .heart-num:not(.chico){font-size:2.7rem}}
+.guirnalda{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gn-capa{position:absolute;left:0;top:0;width:100%;display:block;overflow:visible}
+.gn-tallo{fill:none;stroke:color-mix(in srgb,var(--gn-verde) 45%,transparent);stroke-width:1.5;stroke-linecap:round}
+.gn-tallo.vivo{stroke:var(--gn-verde-2);stroke-width:2.6}
+.gn-lazo path,.gn-lazo rect{fill:url(#gn-aereo);stroke:color-mix(in srgb,var(--accent) 65%,var(--card));stroke-width:1.1;stroke-linejoin:round}
+/* tres rosas y dos copihues, como en un vivero; las de un 5 o un 8 son las raras */
+.rosa.t0{--b1:#ffd3df;--b2:#fb9db8;--b3:#d94f79}
+.rosa.t1{--b1:#ffe3d6;--b2:#ffb8a0;--b3:#e4775c}
+.rosa.t2{--b1:#fbb0c8;--b2:#ee6d96;--b3:#b52f60}
+.copihue.t0,.copihue.t1{--b1:#ffa9b8;--b2:#e2405f;--b3:#a81c40}
+.copihue.t2{--b1:#ffd5dc;--b2:#f0718a;--b3:#c23a59}
+.rosa.nuestra{--b1:#fff0b8;--b2:#ffd467;--b3:#e19a2a}
+.copihue.nuestra{--b1:#ffffff;--b2:#fff4e2;--b3:#ecc98f}
+
+/* La primera vez del día la guirnalda crece desde el lazo, ramito por ramito, y al final se abre la flor de hoy. Una sola
+   vez y solo si se está viendo: el resto del tiempo está quieta. (Se mueven solo transform y opacity de cada pedacito.) */
+.guirnalda.por-crecer .gn-capa:not(.gn-fondo,.gn-quieta,.gn-sol){opacity:0}
+.guirnalda.crece .gn-capa:not(.gn-fondo,.gn-quieta,.gn-sol){animation:gn-abrir .62s var(--resorte) calc(.12s + var(--d,0) * 1.9s) both}
+.guirnalda.crece .gn-capa.gn-luces{animation:gn-prender 1.1s var(--salida) 1.9s both}
+.guirnalda.crece .gn-capa.gn-hoy{animation:gn-hoy 1.15s var(--gn-espera,1s) both}
+.guirnalda.crece .gn-capa.gn-luz-hoy{animation:gn-luz 1.5s var(--gn-espera,1s) both}
+.guirnalda.crece .gn-capa.gn-sol-abierto{animation:gn-hoy 1.5s 2.1s both}
+.guirnalda.abre .gn-hoy{animation:gn-hoy 1.15s .2s both}
+.guirnalda.abre .gn-luz-hoy{animation:gn-luz 1.5s .2s both}
+@keyframes gn-abrir{from{opacity:0;transform:scale(.1) rotate(-34deg)}40%{opacity:1}to{opacity:1;transform:none}}
+@keyframes gn-prender{from{opacity:0}to{opacity:1}}
+@keyframes gn-hoy{0%{opacity:0;transform:scale(.05) rotate(-120deg);animation-timing-function:cubic-bezier(.2,.7,.3,1)}62%{opacity:1;transform:scale(1.42) rotate(6deg);animation-timing-function:ease-in-out}100%{opacity:1;transform:none}}
+@keyframes gn-luz{0%{opacity:0;transform:scale(.2)}55%{opacity:1;transform:scale(1.9)}100%{opacity:1;transform:none}}
+/* las luces del último mes titilan suave, en tres grupos que no van a la par */
+.gn-luces{animation:gn-titila 4.4s ease-in-out infinite}
+.gn-luces.l1{animation-duration:5.7s}.gn-luces.l2{animation-duration:3.6s}
+@keyframes gn-titila{0%,100%{opacity:1}50%{opacity:.42}}
+@media (prefers-reduced-motion:reduce){.guirnalda .gn-capa.gn-capa{animation:none}}
+
+/* lo que se abrió hoy, en palabras */
+.flor-hoy{margin-top:6px;font-size:1.45rem;line-height:1.1;color:var(--fg);text-wrap:balance}
+.flor-nota{text-wrap:balance;max-width:36ch}

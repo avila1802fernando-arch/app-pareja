@@ -354,7 +354,7 @@
     // si una de estas cargas falla, igual se sigue: sin esto quedarían sin abrir el tiempo real y las notificaciones
     try { await Promise.all([cargarJuntos(), cargarPregunta(), cargarCartas(), cargarGirasol(), cargarFrasco()]); }
     catch (e) { console.error(e); }
-    await quitarCarga(); ritualDelDia();
+    await quitarCarga(); ritualDelDia(); setTimeout(florecer, 650); // (cuando la carga ya terminó de irse)
     // Funciones en archivos aparte (noche.js) arrancan con lo que necesitan de aquí
     window.nosotros = {
       sb, toast, estallido, pocoMovimiento, hora, partes, claveDia, miTz, suTz, tzPareja, renderAvatares,
@@ -1426,7 +1426,7 @@
   function cerrarRitual() {
     const r = $("ritual"); if (r.hidden || r.classList.contains("fuera")) return;
     r.classList.add("fuera"); document.body.classList.remove("sin-scroll");
-    setTimeout(() => { r.hidden = true; r.classList.remove("fuera"); mirarSellos(); }, 600);
+    setTimeout(() => { r.hidden = true; r.classList.remove("fuera"); mirarSellos(); florecer(); }, 600);
     lluvia("💗", 20);
   }
   $("ritual-entrar").addEventListener("click", cerrarRitual);
@@ -1445,13 +1445,14 @@
     const exacta = proximo.hora_exacta;
     if (exacta && Date.now() - new Date(proximo.inicio).getTime() > RECIEN) return;
     if (!celebrarUnaVez("gran-dia-" + (exacta ? proximo.inicio : proximo.inicio.slice(0, 10)), "💞")) return;
-    granDiaHoy = true;
+    granDiaHoy = granAbierto = true; crecerDeNuevo(); // al cerrar la celebración, la guirnalda crece entera hasta el girasol
     $("gran-titulo").textContent = exacta ? "¡Llegó el momento!" : "¡Hoy es el día!";
     $("gran-texto").textContent = /primera vez/i.test(proximo.titulo)
       ? "Hoy se ven por primera vez. Abrácense muy fuerte 🤗" : proximo.titulo;
     setTimeout(() => { if (!$("dlg-gran-dia").open) $("dlg-gran-dia").showModal(); }, 900);
   }
   $("gran-cerrar").addEventListener("click", () => { $("dlg-gran-dia").close(); lluvia("💗", 20); });
+  $("dlg-gran-dia").addEventListener("close", () => { granAbierto = false; florecer(); });
 
   // Años, meses y días entre dos claves "YYYY-MM-DD"
   function duracion(desde, hasta) {
@@ -1611,7 +1612,7 @@
     const num = $("heart-num");
     num.hidden = $("cuenta").hidden = !proximo;
     pintarCuenta(); programarCuenta();
-    if (!proximo) { pintarNivel(""); return; }
+    if (!proximo) { pintarNivel(""); pintarGuirnalda(null); return; }
     const ahora = Date.now(), ini = new Date(proximo.inicio).getTime(), exacta = !!proximo.hora_exacta;
     const seg = Math.max(0, Math.ceil((ini - ahora) / 1000));
     const dias = diasEntre(diaHoy(), claveDia(proximo.inicio, miTz()));
@@ -1623,7 +1624,11 @@
     // Hitos de la espera: mensaje especial y lluvia de corazones (una vez por hito)
     const HITOS = {
       100: "¡Faltan solo 100 días! 💯", 50: "¡Faltan 50 días! Ya falta menos 💪", 30: "¡Un mes y se ven! 🗓️",
-      14: "¡Dos semanas! 💓", 7: "¡Una semana! Prepara el abrazo 🤗", 3: "¡Solo 3 días! 😍", 2: "¡Pasado mañana! 😍",
+      21: "¡Tres semanas! 💗", 14: "¡Dos semanas! 💓",
+      // los últimos diez, uno distinto cada día
+      10: "¡Diez días! Caben en las dos manos 🙌", 9: "¡Ya queda una sola cifra! 🤩", 8: "¡Ocho, como nuestro 8! 💗",
+      7: "¡Una semana! Prepara el abrazo 🤗", 6: "¡Seis noches más y ya! 🌙", 5: "¡Cinco! Caben en una mano 🖐️",
+      4: "¡Cuatro días! Ya es de verdad 🥹", 3: "¡Solo 3 días! 😍", 2: "¡Pasado mañana! 😍",
     };
     const celebrarHito = (h) => celebrarUnaVez(`hito-${h}-${proximo.inicio}`, "💞");
     if (ini <= ahora) {
@@ -1653,12 +1658,13 @@
     // cuánto de la espera ya pasó: desde que se agendó hasta que empieza
     const desdeMs = new Date(proximo.creado_en).getTime();
     const pct = ini > desdeMs ? Math.min(100, Math.max(0, Math.round(((ahora - desdeMs) / (ini - desdeMs)) * 100))) : 100;
-    // (en el último mes, en vez de la barrita va el camino)
-    $("espera").hidden = ini <= ahora || !!nivel;
+    // (con la guirnalda, la espera que ya pasó son las flores abiertas: la barrita sobra)
+    const florida = pintarGuirnalda(ini <= ahora ? 0 : dias);
+    $("espera").hidden = ini <= ahora || !!nivel || florida;
     $("espera").setAttribute("aria-valuenow", pct);
     $("espera-bar").style.width = pct + "%";
     const recien = exacta && ini <= ahora && ahora - ini < RECIEN; // acaba de llegar la hora
-    $("espera-txt").textContent = nivel ? "" : ini > ahora ? `Ya pasó el ${pct}% de la espera ♥` : recien ? "Se acabó la espera ♥" : "";
+    $("espera-txt").textContent = nivel || (florida && ini > ahora) ? "" : ini > ahora ? `Ya pasó el ${pct}% de la espera ♥` : recien ? "Se acabó la espera ♥" : "";
     pintarNivel(nivel, ini - ahora, dias);
     // la hora de cada uno y el botón para ponerla, cambiarla o, si el viaje se atrasa, volver a contar
     $("cuenta-horas").hidden = !(exacta && (ini > ahora || recien));
@@ -1693,16 +1699,26 @@
   }
 
   const poner = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
+  const CV = window.NosotrosCuenta || null; // si cuenta.js no llegara a cargar, queda el pase de abordar sencillo
   function pintarCuenta() {
     const s = proximo && proximo.hora_exacta ? segundosPara(proximo) : 0;
     $("cuenta-viva").hidden = !s;
     if (!s) return;
     const d = Math.floor(s / 86400), v = [d, Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
     [["d", "día", "días"], ["h", "hora", "horas"], ["m", "minuto", "minutos"], ["s", "segundo", "segundos"]].forEach(([k, uno, varios], i) => {
-      poner($("cv-" + k), i ? pad(v[i]) : d.toLocaleString("es"));
+      const txt = i ? pad(v[i]) : d.toLocaleString("es");
+      if (CV) CV.cifras($("cv-" + k), txt); else poner($("cv-" + k), txt);
       poner($("cv-" + k + "-l"), v[i] === 1 ? uno : varios);
     });
     $("cv-d").parentElement.hidden = !d; // en el último día quedan horas, minutos y segundos
+    if (!CV) return;
+    // el diseño: la carta, el pasaje, el tablero o el cielo. El viaje va del que vive más al oeste al otro
+    const oeste = tzPareja(), este = oeste === miTz() ? suTz() : miTz(), hoy = new Date();
+    const cambio = CV.vestir($("cuenta-viva"), $("cv-escena"), s, {
+      lugares: oeste === este ? null : [lugarDe(oeste), lugarDe(este)],
+      fecha: [String(Number(diaHoy().slice(8))), hoy.toLocaleDateString("es", { month: "short", timeZone: miTz() }).replace(".", "")],
+    });
+    if (cambio && !pocoMovimiento()) { $("cuenta-viva").classList.add("cambia"); setTimeout(() => $("cuenta-viva").classList.remove("cambia"), 1000); }
   }
   let cuentaTimer = null, cuentaVista = null; // cuentaVista: las partes de la cuenta que están en pantalla
   // Lo que tapa el Inicio entero (dormir juntos, el foco, una sesión, un juego, el saludo del día)
@@ -1724,14 +1740,14 @@
   // Se detiene y se pone al día sola: al ocultar la app o volver, al cambiar de pestaña o bajar la página, y al abrir o
   // cerrar algo que tapa el Inicio
   const pararCuenta = () => { clearTimeout(cuentaTimer); cuentaTimer = null; };
-  document.addEventListener("visibilitychange", () => { if (document.hidden) pararCuenta(); else ticCuenta(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pararCuenta(); else { ticCuenta(); florecer(); } });
   window.addEventListener("pageshow", ticCuenta);
-  new MutationObserver(() => (seVeCuenta() ? ticCuenta() : pararCuenta())).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(() => { if (seVeCuenta()) { ticCuenta(); florecer(); } else pararCuenta(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   if ("IntersectionObserver" in window) {
     cuentaVista = new Set();
     const ojo = new IntersectionObserver((es) => {
       es.forEach((e) => (e.isIntersecting ? cuentaVista.add(e.target) : cuentaVista.delete(e.target)));
-      if (seVeCuenta()) ticCuenta(); else pararCuenta();
+      if (seVeCuenta()) { ticCuenta(); florecer(); } else pararCuenta();
     });
     ["heart-num", "cuenta-viva"].forEach((x) => ojo.observe($(x)));
   } else $("tabs").addEventListener("click", () => setTimeout(ticCuenta));
@@ -1883,6 +1899,65 @@
       li.setAttribute("aria-label", !antes ? `${n}, el día en que se ven` : paso ? `${n}, ya pasó` : hoy ? `${n}, hoy` : String(n));
       lista.append(li);
     }
+  }
+
+  // ---------- la guirnalda: cada día se abre una flor más (la dibuja guirnalda.js) ----------
+  const G = window.NosotrosGuirnalda || null; // si ese archivo no llegara a cargar, queda la barrita
+  let guirnaldaHecha = "", porCrecer = false, granAbierto = false;
+  // dias: los que faltan según el calendario (0 = es hoy, o ya están juntos) o null si no hay a quién esperar.
+  // Devuelve si se ve la guirnalda. Se redibuja solo cuando cambia el día.
+  function pintarGuirnalda(dias) {
+    const hay = !!G && dias !== null && dias < G.TOTAL, nido = $("nido");
+    nido.classList.toggle("florida", hay);
+    $("flor-hoy").hidden = !hay;
+    if (!hay) { guirnaldaHecha = ""; $("flor-nota").hidden = true; return false; }
+    const faltan = Math.max(0, dias), dia = claveDia(proximo.inicio, miTz()), clave = `${dia} ${faltan}`;
+    if (clave === guirnaldaHecha) return true;
+    const yaSeVeia = guirnaldaHecha.startsWith(dia);
+    guirnaldaHecha = clave;
+    G.pintar($("guirnalda"), { dias: faltan, dia });
+    const luz = G.luz(faltan);
+    nido.style.setProperty("--luz", luz.toFixed(3));
+    nido.style.setProperty("--oro", Math.round(80 * Math.pow(luz, 1.3)) + "%");
+    $("flor-hoy").textContent = palabrasFlor(faltan, dia);
+    const nota = faltan > MES ? "Cada día se abre una flor. El girasol, el día en que nos vemos."
+      : faltan > SEMANA ? "En este último mes, cada día también se prende una luz."
+      : faltan > 1 ? "El girasol ya se está abriendo: termina el día en que nos vemos." : faltan ? "Mañana se abre entero el girasol." : "";
+    $("flor-nota").textContent = nota; $("flor-nota").hidden = !nota;
+    // la primera vez del día crece desde el lazo; si se está viendo justo cuando pasa la medianoche, se abre solo la de hoy
+    let vista = null; try { vista = localStorage.getItem("guirnalda-dia"); } catch (e) {}
+    if (vista !== diaHoy()) { if (yaSeVeia && seVeCuenta() && !porCrecer) moverGuirnalda("abre"); else crecerDeNuevo(); }
+    return true;
+  }
+  function palabrasFlor(faltan, dia) {
+    const f = G.florDe(faltan, dia), hoy = diaHoy(), md = hoy.slice(5);
+    if (f.tipo === "girasol") return "¡Se abrió el girasol! 🌻";
+    const flor = f.tipo === "rosa" ? (f.nuestra ? "una rosa dorada" : "una rosa de Ecuador") : f.nuestra ? "un copihue blanco" : "un copihue de Chile";
+    if (f.nuestra) return `Por ser ${Number(hoy.slice(8))}, hoy se abrió ${flor} ✨`;
+    if (md === "12-24") return `En Nochebuena se abrió ${flor} 🎄`;
+    if (md === "12-25") return `En Navidad se abrió ${flor} 🎄`;
+    if (md === "12-31") return `La última flor del año es ${flor} 🥂`;
+    if (md === "01-01") return `La primera flor de ${hoy.slice(0, 4)} es ${flor} 🎆`;
+    if (md === "02-14") return `En San Valentín se abrió ${flor} 💌`;
+    return `Hoy se abrió ${flor}`;
+  }
+  // Crece cuando de verdad se ve: no detrás de la carga, del saludo del día ni de la celebración del gran día
+  function crecerDeNuevo() {
+    if (pocoMovimiento() || !G) return;
+    porCrecer = true; $("guirnalda").classList.add("por-crecer"); florecer();
+  }
+  function florecer() {
+    if (!porCrecer || granAbierto || !$("ritual").hidden || document.getElementById("carga") || !seVeCuenta()) return;
+    porCrecer = false; moverGuirnalda("crece");
+  }
+  let guirnaldaFin = null;
+  function moverGuirnalda(clase) {
+    const g = $("guirnalda");
+    try { localStorage.setItem("guirnalda-dia", diaHoy()); } catch (e) {}
+    clearTimeout(guirnaldaFin); g.classList.remove("por-crecer", "crece", "abre");
+    if (pocoMovimiento()) return;
+    void g.offsetWidth; g.classList.add(clase);
+    guirnaldaFin = setTimeout(() => g.classList.remove(clase), 4600);
   }
 
   // ---------- pregunta del día ----------

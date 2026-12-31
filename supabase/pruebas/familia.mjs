@@ -30,8 +30,13 @@ ok(true, "familia.sql corre dos veces seguidas sin error");
 
 const sembrados = (await db.query("select nombre, avatar, color from public.familia_miembros order by nombre")).rows;
 ok(sembrados.length === 2, `al principio solo están Fernando y Martina (${sembrados.map((r) => r.nombre).join(", ")})`);
-const ocultos = (await db.query("select nombre from public.familia_miembros where oculto")).rows.map((r) => r.nombre);
-ok(ocultos.length === 1 && ocultos[0] === "Martina", "Martina queda oculta en el Recreo");
+const ocultos = async () => (await db.query("select nombre from public.familia_miembros where oculto")).rows.map((r) => r.nombre).join();
+ok(await ocultos() === "", "nadie queda oculto");
+await db.query("update public.familia_miembros set oculto = true where nombre = 'Martina'"); // como estaba la base real hasta el 2026-12-31
+await db.exec(SQL);
+ok(await ocultos() === "", "Martina estaba oculta: al correr familia.sql otra vez, vuelve a aparecer");
+// lo que sigue prueba que esconder a alguien sigue funcionando; al final, Martina vuelve a salir
+await db.query("update public.familia_miembros set oculto = true where nombre = 'Martina'");
 ok(sembrados.some((r) => r.nombre === "Fernando" && r.avatar === "🦊"), "Fernando sale con su usuario, no con el apodo 'Tu amorcito'");
 
 // Maritza todavía no entró: no ve nada
@@ -115,6 +120,11 @@ ok(rf.length === 1 && rf[0].nombre === "Eli" && rf[0].juego === "corazones" && r
 ok(!rf.some((r) => r.nombre === "Martina" || r.nombre === "Fernando"), "ahí solo sale la familia, no la pareja");
 ok((await como("mar", "select * from public.records_familia()")).rows.length === 1, "Martina también los ve (aunque esté oculta en el Recreo)");
 ok((await como("eli", "select * from public.records_familia()")).rows.length === 0, "Eli no puede usar records_familia");
+await db.query("update public.familia_miembros set oculto = false where nombre = 'Martina'");
+ok((await como("eli", "select * from public.familia_miembros")).rows.length === 4 && (await como("mar", "select * from public.familia_miembros")).rows.length === 4, "sin nadie oculto, los cuatro se ven entre ellos");
+{ const f = (await como("mar", "select * from public.entrar_familia()")).rows[0]; ok(f && f.nombre === "Martina" && f.avatar === "🐧", "Martina entra al Recreo con su cuenta de siempre"); }
+ok((await como("eli", "select * from public.ranking_familia(now())")).rows.some((r) => r.usuario_id === uid("mar") && r.juego === "memoria" && r.mejor === 7777), "y sus récords salen en el ranking");
+ok((await como("mar", "select * from public.records_familia()")).rows.every((r) => r.nombre === "Eli"), "en Nosotros, los récords de la familia siguen siendo solo los de ellas");
 ok((await como("suelta", "select * from public.records_familia()")).rows.length === 0, "una cuenta suelta tampoco");
 ok(!!(await falla("anon", "select * from public.records_familia()")), "sin sesión, nada");
 

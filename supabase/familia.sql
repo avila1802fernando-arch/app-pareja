@@ -28,8 +28,8 @@ create table if not exists public.familia_partidas (
   detalle jsonb check (detalle is null or pg_column_size(detalle) <= 2000),
   creado_en timestamptz not null default now()
 );
--- Oculto: no sale en el Recreo (ni en el ranking, ni en las partidas) y no puede entrar. Martina está oculta
--- porque Fernando lo pidió el 2026-10-25 (ver el final del archivo).
+-- Oculto: no sale en el Recreo (ni en el ranking, ni en las partidas) y no puede entrar. Hoy no hay nadie oculto (ver
+-- más abajo, en «Fernando y Martina en el ranking»).
 alter table public.familia_miembros add column if not exists oculto boolean not null default false;
 create index if not exists familia_partidas_recientes_idx on public.familia_partidas (creado_en desc);
 create index if not exists familia_partidas_mejor_idx on public.familia_partidas (usuario_id, juego, puntos desc);
@@ -169,10 +169,11 @@ select u.id, left(initcap(split_part(u.email, '@', 1)), 20),
                 where (x.usuario_a = u.id or x.usuario_b = u.id) and x.usuario_b is not null)
 on conflict (usuario_id) do nothing;
 
--- Martina no se ve en el Recreo: ni sus récords ni su nombre (lo pidió Fernando el 2026-10-25).
--- Para que vuelva a aparecer: quitar estas líneas y correr  update public.familia_miembros set oculto = false ...
-update public.familia_miembros set oculto = true
- where usuario_id in (select id from auth.users where email = 'martina@nosotros.invalid') and not oculto;
+-- Martina se ve en el Recreo como todos: su nombre, sus récords y para jugar en vivo (estuvo oculta desde el 2026-10-25;
+-- Fernando pidió el 2026-12-31 que ya no, para jugar el Monopolio los cuatro).
+-- Para esconder a alguien:  update public.familia_miembros set oculto = true where usuario_id = …
+update public.familia_miembros set oculto = false
+ where usuario_id in (select id from auth.users where email = 'martina@nosotros.invalid') and oculto;
 
 -- ========== LA FAMILIA EN NOSOTROS ==========
 -- Fernando y Martina ven en su sala de juegos los récords de Eli y Maritza (lo pidió Fernando el 2026-10-25).

@@ -1,12 +1,12 @@
 # Recreo · juegos en familia
 
-App aparte (no se publica junto con la otra) para que **Eli** y **Maritza** jueguen los cuatro juegos sin nada romántico, con un ranking donde sale también Fernando (Martina está oculta: no se ven sus récords). El plan completo, con las decisiones, está en `docs/plan-familia.md`; la maqueta, en `docs/recreo-maqueta.html`.
+App aparte (no se publica junto con la otra) para que **Eli** y **Maritza** jueguen los cuatro juegos sin nada romántico, con un ranking donde salen también Fernando y Martina. El plan completo, con las decisiones, está en `docs/plan-familia.md`; la maqueta, en `docs/recreo-maqueta.html`.
 
 - **Juegos**: Lluvia de estrellas, Avioncito de papel, Memoria del Ecuador y Fusión de frutas. Tienen las mismas reglas de puntaje que los de la otra app, así que los récords se pueden comparar.
-- **Juegos en vivo, para dos a la vez**: UNO y Batalla naval, cada uno en su teléfono. Se reta a cualquiera de la familia («¿Con quién juegas?»); Fernando también los juega con ellas desde la otra app, donde salen en «Otros». No hay push: el aviso va por WhatsApp. Son las mismas pantallas de la otra app (`batalla.js`, `uno.js`, sus motores y sus estilos, y `vivo-canal.js`, el canal de tiempo real que se vuelve a abrir solo si se cae): se cambian en `public/juegos/` y se copian aquí tal cual (la revisión avisa si quedaron distintos). Si el tiempo real se corta, con la partida abierta cada teléfono le pregunta a la base cada 5 s, así el turno igual llega.
-- **Monopolio en vivo**: el de siempre, con las reglas tradicionales, en una mesa de 2 a 6 (la compu llena los puestos que falten). Se juega entre los de la familia y con Fernando, y la partida queda guardada para seguirla otro día. También son los mismos archivos de la otra app (`monopolio.js`, la mesa; `monopolio-tablero.js`, el tablero; `monopolio-motor.js`, todas las reglas), pero aquí las casillas llevan los nombres de siempre. Los dados y las cartas los saca la función `monopolio`, que usa una copia exacta de `monopolio-motor.js` (la revisión avisa si quedó distinta).
+- **Juegos en vivo, para dos a la vez**: UNO y Batalla naval, cada uno en su teléfono. Se reta a cualquiera de la familia («¿Con quién juegas?»); Fernando y Martina también los juegan con ellas desde la otra app, donde salen en «Otros». No hay push: el aviso va por WhatsApp. Son las mismas pantallas de la otra app (`batalla.js`, `uno.js`, sus motores y sus estilos, y `vivo-canal.js`, el canal de tiempo real que se vuelve a abrir solo si se cae): se cambian en `public/juegos/` y se copian aquí tal cual (la revisión avisa si quedaron distintos). Si el tiempo real se corta, con la partida abierta cada teléfono le pregunta a la base cada 5 s, así el turno igual llega.
+- **Monopolio en vivo**: el de siempre, con las reglas tradicionales, en una mesa de 2 a 6 (la compu llena los puestos que falten). Se juega entre los de la familia y con Fernando y Martina (caben los cuatro en la misma mesa, cada uno desde su app), y la partida queda guardada para seguirla otro día. También son los mismos archivos de la otra app (`monopolio.js`, la mesa; `monopolio-tablero.js`, el tablero; `monopolio-motor.js`, todas las reglas), pero aquí las casillas llevan los nombres de siempre. Los dados y las cartas los saca la función `monopolio`, que usa una copia exacta de `monopolio-motor.js` (la revisión avisa si quedó distinta).
 - **Base**: el mismo proyecto de Supabase, con tablas propias (`supabase/familia.sql`). Eli y Maritza no pueden leer nada de la otra app. Las partidas en vivo van en las tablas de esos juegos (`supabase/batalla.sql`, `supabase/uno.sql` y `supabase/monopolio.sql`), marcadas como de familia: solo las ven quienes juegan.
-- **Cuentas**: `eli` y `maritza` (correo interno `usuario@familia.invalid`), creadas desde el Recreo por la función `familia-cuenta`. Fernando puede entrar con su cuenta de siempre; Martina está oculta y no puede entrar.
+- **Cuentas**: `eli` y `maritza` (correo interno `usuario@familia.invalid`), creadas desde el Recreo por la función `familia-cuenta`. Fernando y Martina pueden entrar con su cuenta de siempre. (Para esconder a alguien está la columna `oculto` de `familia_miembros`: no sale en el Recreo ni puede entrar.)
 - **Costo**: cero.
 
 ## Probar en el computador (sin tocar la base real)
@@ -16,7 +16,7 @@ Servidor `recreo` de `.claude/launch.json` (puerto 3020), y abrir:
 - `http://localhost:3020/#prueba` → se entra tocando un nombre (todo simulado).
 - `http://localhost:3020/#prueba=maritza` → directo como Maritza.
 - `http://localhost:3020/#prueba=eli-nuevo` → para ver «Elige tu personaje».
-- Los juegos en vivo: `#prueba=eli` en una pestaña y `#prueba=maritza` (o `#prueba=fernando`) en otra; la partida pasa de una pestaña a la otra.
+- Los juegos en vivo: `#prueba=eli` en una pestaña y `#prueba=maritza` (o `#prueba=fernando`, `#prueba=martina`) en otra; la partida pasa de una pestaña a la otra.
 
 En modo prueba no se crea el cliente de Supabase: nada sale hacia la base.
 

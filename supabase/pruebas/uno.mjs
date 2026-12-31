@@ -39,8 +39,9 @@ await db.exec(leer("./stub.sql"));
 await db.exec(`create schema privado;
   create table privado.llamadas (funcion text, cuerpo jsonb);
   create function privado.llamar(funcion text, cuerpo jsonb) returns void language sql as $$ insert into privado.llamadas values (funcion, cuerpo) $$;`);
-// el Recreo (Eli, Maritza y Fernando; Martina oculta), para las partidas de familia
+// el Recreo, para las partidas de familia (Martina, oculta: se prueba que a alguien oculto no se le reta)
 await db.exec(leer("../familia.sql"));
+await db.exec("update public.familia_miembros set oculto = true where nombre = 'Martina'");
 const SQL = leer("../uno.sql");
 await db.exec(SQL);
 await db.exec(SQL);

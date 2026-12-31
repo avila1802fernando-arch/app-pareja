@@ -59,10 +59,30 @@ ok(a.length === 1 && a[0].type === "INSERT" && a[0].table === "monopolios" && !a
 r = await pide("fer", { accion: "crear", invitados: [uid("eli"), uid("mari")], ficha: "sombrero", compus: 0 });
 const tres = r.mesa.id;
 ok(r.mesa.familia && !r.mesa.pareja_id && r.mesa.jugadores.length === 3 && (await avisos()).length === 1, "Fernando con Eli y Maritza: mesa de la familia, sin push");
-ok((await pide("fer", { accion: "crear", invitados: [uid("mar"), uid("eli")] })).error, "Martina y la familia no se mezclan en una mesa");
+ok((await pide("fer", { accion: "crear", invitados: [uid("mar"), uid("eli")] })).error, "con alguien oculto no se puede armar una mesa de familia");
 ok((await pide("eli", { accion: "crear", invitados: [uid("mar")] })).error, "Eli no puede invitar a Martina (está oculta)");
 ok((await pide("eli", { accion: "crear", invitados: [uid("intruso")] })).error && (await pide("intruso", { accion: "crear", invitados: [uid("eli")] })).error && (await pide("suelta", { accion: "crear", invitados: [uid("fer")] })).error, "nadie de afuera puede invitar ni sentarse");
 ok((await pide("fer", { accion: "crear", invitados: ["x'); drop table"] })).error && (await pide("fer", { accion: "crear" })).error && (await pide("fer", { accion: "robar" })).error, "pedidos raros no pasan");
+{ // los cuatro en una mesa
+  await db.query("update public.familia_miembros set oculto = false where usuario_id = $1", [uid("mar")]);
+  const cuatro = await pide("fer", { accion: "crear", invitados: [uid("mar"), uid("eli"), uid("mari")], ficha: "llama", compus: 0 }), id = cuatro.mesa.id;
+  ok(cuatro.mesa.familia && !cuatro.mesa.pareja_id && cuatro.mesa.jugadores.length === 4 && cuatro.mesa.esperan.length === 3 && id !== dos && id !== tres, "sin nadie oculto, Fernando invita a Martina, Eli y Maritza a la misma mesa");
+  ok((await pide("eli", { accion: "crear", invitados: [uid("mar"), uid("fer"), uid("mari")] })).ya === true && await abiertas("mar") === 2, "la ven los cuatro, y si otra persona invita a los mismos es la misma mesa");
+  await juega("eli", id, { t: "sentarse", ficha: "tortuga" }); await juega("mar", id, { t: "sentarse", ficha: "pinguino" });
+  const lista = (await juega("mari", id, { t: "sentarse", ficha: "colibri" })).mesa;
+  ok(lista && lista.estado === "jugando" && lista.partida.js.length === 4 && lista.partida.js.every((j) => !j.bot && j.plata === 1500), "se sientan los cuatro y empieza");
+  let m = lista, turnos = new Set();
+  for (let k = 0; k < 160 && turnos.size < 4; k++) { // una vuelta entera: juega cada uno desde su cuenta
+    const S = m.partida, i = S.js.findIndex((j) => j.id === m.esperan[0]), quien = ["fer", "mar", "eli", "mari"].find((x) => uid(x) === S.js[i].id);
+    const t = S.fase === "comprar" ? "comprar" : S.fase === "subasta" ? "pasar" : S.fase === "fin" ? "terminar" : S.fase === "deuda" ? "pagar" : "tirar";
+    if (t === "terminar") turnos.add(quien);
+    const x = await juega(quien, id, { t }); if (x.error) { ok(false, `${quien} no pudo ${t}: ${x.error}`); break; } m = x.mesa;
+  }
+  ok(turnos.size === 4 && (await avisos()).length === 1, "los cuatro juegan su turno en la misma mesa (y sin push)");
+  ok((await pide("mar", { accion: "crear", invitados: [uid("fer")] })).mesa.id === dos, "la mesa de los dos sigue aparte");
+  await db.query("update public.monopolios set estado = 'cancelada' where id = $1", [id]);
+  await db.query("update public.familia_miembros set oculto = true where usuario_id = $1", [uid("mar")]);
+}
 ok(await abiertas("fer") === 2 && await abiertas("mar") === 1 && await abiertas("eli") === 1 && await abiertas("intruso") === 0 && await abiertas("anon") === 0, "cada uno ve solo sus mesas (Eli no ve la de Martina)");
 
 // ---------- lo que nadie puede hacer directo ----------

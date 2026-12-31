@@ -157,6 +157,10 @@
   const grupoDe = (c) => (TABLERO[c].g ? GRUPOS[TABLERO[c].g].lotes : TABLERO[c].t === "tren" ? TRENES : TABLERO[c].t === "servicio" ? SERVICIOS : [c]);
   const completo = (S, c) => { const d = dueno(S, c); return d >= 0 && grupoDe(c).every((x) => dueno(S, x) === d); };
   const conEdificios = (S, c) => !!TABLERO[c].g && grupoDe(c).some((x) => S.lotes[x] && S.lotes[x].n > 0);
+  // Si con estas casillas alguien completó un color, se anota (para festejarlo)
+  function completados(S, i, cs) {
+    Object.keys(GRUPOS).forEach((g) => { if (cs.some((c) => TABLERO[c].g === g) && GRUPOS[g].lotes.every((c) => dueno(S, c) === i)) anotar(S, "color", { j: i, g }); });
+  }
   const cuantos = (S, i, lista) => lista.filter((c) => dueno(S, c) === i).length;
   const precioCasa = (c) => GRUPOS[TABLERO[c].g].casa;
   // Levantar una hipoteca cuesta la hipoteca más el 10 %. Si la acaba de recibir ya pagó ese 10 %: hasta que termine su
@@ -205,6 +209,8 @@
     if (de >= 0) S.js[de].plata -= m;
     if (a >= 0) S.js[a].plata += m;
     if (por === "interes") S.pagado.push(c);
+    if (por === "renta") { S.est.r[a] += m; S.est.c[c] = (S.est.c[c] || 0) + m; }
+    if (por === "salida") S.est.v[a]++;
     anotar(S, "plata", c == null ? { de, a, m, por } : { de, a, m, por, c });
   }
   const cobrar = (S, de, a, m, por, c) => { if (m > 0) S.cola.push({ t: "cobro", de, a, m, por, c }); };
@@ -217,7 +223,7 @@
   function encarcelar(S, i, por) {
     const j = S.js[i];
     anotar(S, "preso", { j: i, de: j.pos, por });
-    j.pos = CARCEL; j.preso = 1;
+    j.pos = CARCEL; j.preso = 1; S.est.k[i]++;
     if (i === S.turno) S.base = "fin"; // ahí se acaba el turno, aunque haya sacado dobles
   }
   function sacarCarta(S, i, z, azar) {
@@ -265,20 +271,21 @@
   }
 
   // ---------- el turno ----------
-  function empezarTurno(S, i) {
+  function empezarTurno(S, i, ultima) {
     S.turno = i; S.dobles = 0; S.base = "tirar"; S.fase = "tirar";
-    anotar(S, "turno", { j: i });
+    anotar(S, "turno", ultima ? { j: i, u: 1 } : { j: i }); // u: con este turno empieza la última ronda
   }
   function siguiente(S) {
     const n = S.js.length, lejos = (k) => (k - S.inicio + n) % n;
-    let k = S.turno;
+    let k = S.turno, ultima = false;
     S.pagado = S.pagado.filter((c) => dueno(S, c) !== S.turno);
     do { k = (k + 1) % n; } while (!S.js[k].vivo);
     if (lejos(k) <= lejos(S.turno)) {
       S.ronda++;
       if (S.largo && S.ronda > S.largo) { terminar(S, "rondas"); return; }
+      ultima = !!S.largo && S.ronda === S.largo;
     }
-    empezarTurno(S, k);
+    empezarTurno(S, k, ultima);
   }
   function terminar(S, por) {
     const orden = vivos(S).map((j) => ({ j, total: patrimonio(S, j), plata: S.js[j].plata, lotes: lotesDe(S, j).length, vivo: true }))
@@ -322,7 +329,12 @@
         return;
       }
       if (t.t === "subasta") {
-        if (!S.sub) { S.sub = { c: t.c, m: 0, j: -1, fuera: [] }; anotar(S, "sub", { c: t.c }); }
+        if (!S.sub && t.que) { // la pide j: su oferta es el precio normal, y se la lleva si nadie da más
+          if (!S.js[t.j].vivo) { S.cola.shift(); continue; }
+          S.sub = Object.assign(abrirSubasta(S, t.c, t.que), { m: precioCasa(t.c), j: t.j, en: t.c });
+          anotar(S, "sub", { c: t.c, que: t.que, j: t.j, m: S.sub.m });
+        }
+        if (!S.sub) { S.sub = abrirSubasta(S, t.c); anotar(S, "sub", { c: t.c }); }
         S.fase = "subasta";
         if (cerrarSubasta(S)) continue;
         return;
@@ -332,20 +344,59 @@
   }
   function salirDeCarcel(S, i, por) { S.js[i].preso = 0; anotar(S, "libre", { j: i, por }); }
 
+  // ---------- construir ----------
+  // Por qué i no puede poner la siguiente casa (o el hotel) en c, sin mirar la plata ni lo que queda en el banco
+  function problemaObra(S, i, c) {
+    const l = lote(S, c);
+    if (!l || l.d !== i || !TABLERO[c].g) return "Esa calle no es tuya";
+    if (!completo(S, c)) return "Necesitas todas las calles de ese color";
+    if (grupoDe(c).some((x) => S.lotes[x].h)) return "Primero levanta las hipotecas de ese color";
+    if (l.n >= 5) return "Ya tiene hotel";
+    if (l.n > Math.min.apply(null, grupoDe(c).map((x) => S.lotes[x].n))) return "Hay que construir parejo: primero en las otras del mismo color";
+    return null;
+  }
+  const queObra = (S, c) => (S.lotes[c].n === 4 ? "hotel" : "casa");
+  const enBanco = (S, que) => (que === "hotel" ? S.hoteles : S.casas);
+  const sitiosObra = (S, i, que) => lotesDe(S, i).filter((c) => !problemaObra(S, i, c) && queObra(S, c) === que);
+  // Si quedan menos que las personas que podrían querer una, van a subasta (como manda el reglamento)
+  function seDisputa(S, i, que) {
+    const otros = vivos(S).filter((k) => k !== i && sitiosObra(S, k, que).some((c) => S.js[k].plata >= precioCasa(c))).length;
+    return otros > 0 && enBanco(S, que) > 0 && otros + 1 > enBanco(S, que);
+  }
+  function edificar(S, i, c, m, sub) {
+    const l = S.lotes[c];
+    if (l.n === 4) { S.hoteles--; S.casas += 4; } else S.casas--;
+    l.n++; S.js[i].plata -= m;
+    anotar(S, "casa", sub ? { j: i, c, k: l.n, m, sub: 1 } : { j: i, c, k: l.n, m });
+  }
+
   // ---------- las subastas ----------
+  // que: "casa" o "hotel" cuando se subasta una de las últimas (solo pujan quienes tienen dónde ponerla); en: dónde iría
+  function abrirSubasta(S, c, que) {
+    const s = { c, m: 0, j: -1, fuera: que ? vivos(S).filter((k) => !sitiosObra(S, k, que).length) : [] };
+    if (que) s.que = que;
+    return s;
+  }
+  // Hasta cuánto podría ofrecer (en la de casas no se pueden vender casas ni hipotecar los colores completos)
+  function alcance(S, i) {
+    if (!S.sub.que) return liquidez(S, i);
+    return lotesDe(S, i).reduce((s, c) => s + (S.lotes[c].h || (TABLERO[c].g && completo(S, c)) ? 0 : hipoteca(c)), S.js[i].plata);
+  }
   // Sin reloj: cada uno puja cuando quiere o se retira; termina cuando solo queda quien puso más (o nadie)
   function cerrarSubasta(S) {
-    const s = S.sub;
+    const s = S.sub, piso = (i) => (s.que ? Math.min.apply(null, sitiosObra(S, i, s.que).map(precioCasa)) - 1 : 0);
     vivos(S).forEach((i) => { // quien ya no puede ofrecer más, ni vendiendo todo, queda fuera
-      if (i !== s.j && s.fuera.indexOf(i) < 0 && liquidez(S, i) <= s.m) s.fuera.push(i);
+      if (i !== s.j && s.fuera.indexOf(i) < 0 && alcance(S, i) <= Math.max(s.m, piso(i))) s.fuera.push(i);
     });
     if (vivos(S).some((i) => i !== s.j && s.fuera.indexOf(i) < 0)) return false;
     S.cola.shift(); S.sub = null;
+    if (s.que && s.j >= 0) { edificar(S, s.j, s.en, s.m, true); return true; }
     if (s.j >= 0) {
       S.js[s.j].plata -= s.m;
       S.lotes[s.c] = { d: s.j, n: 0, h: 0 };
     }
-    anotar(S, "subfin", { c: s.c, j: s.j, m: s.m });
+    anotar(S, "subfin", s.que ? { c: s.c, j: -1, m: 0, que: s.que } : { c: s.c, j: s.j, m: s.m });
+    if (s.j >= 0) completados(S, s.j, [s.c]);
     return true;
   }
 
@@ -381,6 +432,8 @@
     };
     pasar(t.de, t.para, t.da); pasar(t.para, t.de, t.pide);
     anotar(S, "trato", { de: t.de, para: t.para, da: t.da, pide: t.pide });
+    S.est.t[t.de]++; S.est.t[t.para]++;
+    completados(S, t.para, t.da.c); completados(S, t.de, t.pide.c);
     // el 10 % de cada hipotecada que se recibe
     [[t.para, t.da], [t.de, t.pide]].forEach(([i, l]) => l.c.forEach((c) => { if (S.lotes[c].h) pagar(S, i, -1, interes(c), "interes", c); }));
   }
@@ -421,6 +474,7 @@
       });
       S.cola = deudas.concat(S.cola);
       S.js[a].salvos = S.js[a].salvos.concat(j.salvos);
+      completados(S, a, suyos);
     } else {
       suyos.forEach((c) => { delete S.lotes[c]; });
       j.salvos.forEach((z) => S.mazos && S.mazos[z].push(z === "s" ? 8 : 4)); // las cartas de la cárcel vuelven a su mazo
@@ -429,7 +483,7 @@
     j.salvos = [];
     S.votos = S.votos.filter((v) => v !== i);
     if (S.sub) {
-      if (S.sub.j === i) S.sub = { c: S.sub.c, m: 0, j: -1, fuera: [] }; // su puja ya no vale: se empieza de nuevo
+      if (S.sub.j === i) S.sub = abrirSubasta(S, S.sub.c, S.sub.que); // su puja ya no vale: se empieza de nuevo
       S.sub.fuera = S.sub.fuera.filter((k) => k !== i);
     }
   }
@@ -440,6 +494,7 @@
       exigir(S.fase === "tirar" && S.turno === i, "Todavía no te toca tirar");
       const j = S.js[i], d1 = dado(azar), d2 = dado(azar), dobles = d1 === d2;
       S.dados = [d1, d2];
+      if (dobles) S.est.d[i]++;
       anotar(S, "dados", { j: i, a: d1, b: d2 });
       if (j.preso) {
         if (dobles) { salirDeCarcel(S, i, "dobles"); S.base = "fin"; S.cola.push({ t: "mover", j: i, m: d1 + d2 }); }
@@ -475,6 +530,7 @@
       S.cola.shift();
       S.js[i].plata -= p; S.lotes[c] = { d: i, n: 0, h: 0 };
       anotar(S, "compra", { j: i, c, m: p });
+      completados(S, i, [c]);
       avanzar(S, azar);
     },
     subastar(S, i, a, azar) {
@@ -489,6 +545,11 @@
       exigir(s.j !== i, "Tu puja ya es la más alta");
       exigir(entero(a.m) && a.m > s.m, `Hay que ofrecer más de $${s.m}`);
       exigir(a.m <= S.js[i].plata, "No te alcanza la plata");
+      if (s.que) {
+        exigir(sitiosObra(S, i, s.que).indexOf(a.c) >= 0, "Elige en qué calle la pondrías");
+        exigir(a.m >= precioCasa(a.c), `En esa calle vale $${precioCasa(a.c)} o más`);
+        s.en = a.c;
+      }
       s.m = a.m; s.j = i;
       anotar(S, "puja", { j: i, m: a.m });
       avanzar(S, azar);
@@ -502,22 +563,17 @@
       anotar(S, "fuera", { j: i });
       avanzar(S, azar);
     },
-    construir(S, i, a) {
+    construir(S, i, a, azar) {
       exigir(S.fase === "tirar" || S.fase === "fin", "Espera a que se resuelva la jugada");
-      const c = a.c, l = lote(S, c);
-      exigir(l && l.d === i && TABLERO[c].g, "Esa calle no es tuya");
-      exigir(completo(S, c), "Necesitas todas las calles de ese color");
-      exigir(!grupoDe(c).some((x) => S.lotes[x].h), "Primero levanta las hipotecas de ese color");
-      exigir(l.n < 5, "Ya tiene hotel");
-      exigir(l.n <= Math.min.apply(null, grupoDe(c).map((x) => S.lotes[x].n)), "Hay que construir parejo: primero en las otras del mismo color");
-      const m = precioCasa(c);
+      const c = a.c, mal = problemaObra(S, i, c);
+      exigir(!mal, mal);
+      const m = precioCasa(c), que = queObra(S, c);
       exigir(S.js[i].plata >= m, "No te alcanza la plata");
-      if (l.n === 4) { exigir(S.hoteles > 0, "El banco ya no tiene hoteles"); S.hoteles--; S.casas += 4; }
-      else { exigir(S.casas > 0, "El banco ya no tiene casas: hay que esperar a que alguien venda"); S.casas--; }
-      l.n++; S.js[i].plata -= m;
-      anotar(S, "casa", { j: i, c, k: l.n, m });
+      exigir(enBanco(S, que) > 0, que === "hotel" ? "El banco ya no tiene hoteles" : "El banco ya no tiene casas: hay que esperar a que alguien venda");
+      if (seDisputa(S, i, que)) { S.cola.push({ t: "subasta", c, que, j: i }); avanzar(S, azar); } else edificar(S, i, c, m);
     },
     vender(S, i, a) {
+      exigir(!S.sub || !S.sub.que, "Espera a que termine la subasta");
       const c = a.c, l = lote(S, c);
       exigir(l && l.d === i && l.n > 0, "Ahí no hay nada que vender");
       exigir(l.n >= Math.max.apply(null, grupoDe(c).map((x) => S.lotes[x].n)), "Hay que vender parejo: primero en la que tiene más");
@@ -529,6 +585,7 @@
     },
     // vender de una vez todas las casas y hoteles de un color
     demoler(S, i, a) {
+      exigir(!S.sub || !S.sub.que, "Espera a que termine la subasta");
       const g = GRUPOS[a.g];
       exigir(g && g.lotes.some((c) => dueno(S, c) === i && S.lotes[c].n > 0), "Ahí no hay nada que vender");
       let m = 0;
@@ -547,6 +604,7 @@
       exigir(l && l.d === i, "Esa propiedad no es tuya");
       exigir(!l.h, "Ya está hipotecada");
       exigir(!conEdificios(S, c), "Primero vende las casas de ese color");
+      exigir(!S.sub || !S.sub.que || !TABLERO[c].g || !completo(S, c), "Espera a que termine la subasta: ahí se puede construir");
       l.h = 1; S.js[i].plata += hipoteca(c);
       S.pagado = S.pagado.filter((x) => x !== c);
       anotar(S, "hipo", { j: i, c, m: hipoteca(c) });
@@ -637,6 +695,7 @@
   // Hace una jugada. Devuelve { ok: true, S } con la partida nueva, o { ok: false, por } con la explicación.
   function aplicar(S0, quien, a, azar, ahora) {
     const S = clonar(S0);
+    if (S.js && !S.est) S.est = cuentas(S.js.length); // (una mesa que empezó antes de que existieran las cuentas)
     try {
       if (S.fase === "espera") aplicarEspera(S, quien, a, azar);
       else {
@@ -699,12 +758,16 @@
     Object.assign(S, nueva({ asientos: barajar(asientos, azar), largo: S.largo, azar }));
     delete S.sillas; delete S.compus;
   }
+  // Para contarlo al final. De cada uno: r rentas cobradas, k veces en la cárcel, v vueltas, d dobles, t tratos; y c: lo que
+  // dejó cada casilla en rentas
+  const cuentas = (n) => { const c = () => Array.from({ length: n }, () => 0); return { r: c(), k: c(), v: c(), d: c(), t: c(), c: {} }; };
   function nueva(op) {
     const azar = op.azar || Math.random;
     const S = {
       v: 1, n: 0, log: [], fase: "tirar", base: "tirar", turno: 0, inicio: 0, dobles: 0, ronda: 1, largo: op.largo || 0, dados: [1, 1],
       js: op.asientos.map((a) => ({ id: a.id, nombre: a.nombre || null, ficha: a.ficha, bot: a.bot ? 1 : 0, plata: PLATA_INICIAL, pos: 0, preso: 0, salvos: [], vivo: true })),
-      lotes: {}, casas: CASAS, hoteles: HOTELES, cola: [], sub: null, tratos: [], sigT: 1, pagado: [], votos: [], desde: {}, fin: null, ganador: null,
+      lotes: {}, casas: CASAS, hoteles: HOTELES, cola: [], sub: null, tratos: [], sigT: 1, pagado: [], votos: [], desde: {},
+      est: cuentas(op.asientos.length), fin: null, ganador: null,
       mazos: { s: barajar(SUERTE.map((_, i) => i), azar), a: barajar(ARCA.map((_, i) => i), azar) },
     };
     if (op.simulacro) S.simulacro = 1;
@@ -753,6 +816,8 @@
     const riesgo = suyos.length ? (mios.length ? 40 : 90 + TABLERO[suyos[0]].p * 0.5 + S.js[k].plata * 0.08) * apuro : 0;
     return gana + ganas - pierde - riesgo;
   }
+  // Cuánto rinde la siguiente casa en c por cada peso
+  const rinde = (S, c) => { const n = S.lotes[c].n, q = TABLERO[c].r; return (q[n + 1] - (n ? q[n] : q[0] * 2)) / precioCasa(c) + (n < 3 ? 1 : 0); };
   function mejora(S, i) {
     const plata = S.js[i].plata, col = colchon(S, i);
     let mejor = null, nota = 0;
@@ -760,9 +825,8 @@
       const G = GRUPOS[g];
       if (!G.lotes.every((c) => dueno(S, c) === i) || plata - G.casa < col) return;
       G.lotes.forEach((c) => {
-        const l = S.lotes[c];
-        if (motivo(S, i, { t: "construir", c })) return;
-        const v = (TABLERO[c].r[l.n + 1] - (l.n ? TABLERO[c].r[l.n] : TABLERO[c].r[0] * 2)) / G.casa + (l.n < 3 ? 1 : 0);
+        if (problemaObra(S, i, c) || enBanco(S, queObra(S, c)) < 1) return;
+        const v = rinde(S, c);
         if (v > nota) { nota = v; mejor = { t: "construir", c }; }
       });
     });
@@ -825,6 +889,11 @@
       if (j.plata >= p && (completa || j.plata - p >= Math.min(colchon(S, i), 40 + S.ronda * 12))) return { i, a: { t: "comprar" } };
       if (completa && liquidez(S, i) > p + 60) { const m = juntar1(S, i); if (m && m.t === "hipotecar") return { i, a: m, b: { t: "subastar" } }; }
       return { i, a: { t: "subastar" } };
+    }
+    if (S.fase === "subasta" && S.sub.que) { // una de las últimas casas: paga de más si le rinde
+      const l = sitiosObra(S, i, S.sub.que).sort((a, b) => rinde(S, b) - rinde(S, a)), c = l[0];
+      const m = Math.max(precioCasa(c), S.sub.m + 10), tope = Math.min(j.plata - colchon(S, i) / 2, precioCasa(c) * (1.15 + Math.min(1, rinde(S, c) / 4) * (0.5 + azar() * 0.6)));
+      return m <= tope ? { i, a: { t: "pujar", m, c }, b: { t: "pasar" } } : { i, a: { t: "pasar" } };
     }
     if (S.fase === "subasta") {
       const tope = Math.min(j.plata - 30, Math.round(valorPara(S, i, S.sub.c) * (0.72 + azar() * 0.22)));
@@ -937,7 +1006,7 @@
   const api = {
     TABLERO, GRUPOS, TRENES, SERVICIOS, RENTA_TREN, SUERTE, ARCA, CARTAS, FICHAS, COMPUS, CARCEL, FIANZA, POR_SALIDA, PLATA_INICIAL, CASAS, HOTELES, MAX, ESPERA_MAX,
     ficha, hipoteca, interes, costoLevantar, puedeSacar, comprable, lote, dueno, vivos, lotesDe, grupoDe, completo, conEdificios, cuantos, precioCasa, edificios, renta,
-    patrimonio, liquidez, esperan, problemaTrato, abrir, nueva, aplicar, motivo, pensar, jugarCompus, jugar, separar, juntar, resumen, vista, vistaInicial, mostrar,
+    patrimonio, liquidez, esperan, problemaTrato, sitiosObra, seDisputa, enBanco, abrir, nueva, aplicar, motivo, pensar, jugarCompus, jugar, separar, juntar, resumen, vista, vistaInicial, mostrar,
   };
   raiz.MonopolioMotor = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

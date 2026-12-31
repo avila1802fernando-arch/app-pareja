@@ -814,7 +814,7 @@
   // Recreo, que el juego pone aparte, en «Otros»
   function rivalesEnVivo(g) {
     const o = elOtro(), P = window.VivoPareja, pj = X.pareja.id;
-    const pareja = { id: o.id, nombre: o.nombre, av: "suyo", ideas: P.IDEAS, adaptador: (yoId) => P[g.id](X.sb, yoId, pj) };
+    const pareja = { id: o.id, nombre: o.nombre, av: "suyo", enlace: location.origin, ideas: P.IDEAS, adaptador: (yoId) => P[g.id](X.sb, yoId, pj) };
     return [pareja].concat(delRecreo);
   }
   function conectarEnVivo() {
@@ -939,7 +939,7 @@
     });
     premio = { esperando: !!op.premio, mio: null, mios: [], ganados: [] };
     familia = op.familia || [];
-    delRecreo = op.soy === "otro" || op.otros === false ? [] : [
+    delRecreo = op.otros === false ? [] : [
       { id: "eli", nombre: "Eli", avatar: "🦋", color: "uva", grupo: "otros", enlace: RECREO },
       { id: "maritza", nombre: "Maritza", avatar: "🌺", color: "coral", grupo: "otros", enlace: RECREO },
     ];

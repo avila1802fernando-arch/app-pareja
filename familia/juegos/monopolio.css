@@ -103,6 +103,13 @@
 .mo-naipe-frente p{margin:auto 0;font-size:.98rem;font-weight:700;line-height:1.3;text-wrap:balance}
 .mo-naipe-frente em{font-style:normal;font-size:.76rem;font-weight:700;color:#4d667c}
 
+/* alguien completó un color: sus títulos en abanico */
+.mo-color{position:relative;width:100%;height:250px;max-width:330px}
+.mo-color .mo-titulo{position:absolute;left:50%;top:8px;width:150px;margin-left:-75px;font-size:.54rem;box-shadow:0 16px 26px -12px rgba(0,0,0,.55);transform-origin:50% 130%;transform:translateX(var(--x1)) rotate(var(--g1));animation:mo-abanico .6s calc(var(--k) * .12s) var(--resorte) both}
+@keyframes mo-abanico{from{transform:translateY(70px) scale(.5) rotate(0deg);opacity:0}}
+.mo-color .mo-sello{top:52%;z-index:1;animation-delay:.75s}
+.mo-color>small{position:absolute;left:50%;bottom:0;z-index:1;width:-webkit-max-content;width:max-content;max-width:100%;padding:6px 13px;border-radius:12px;background:#16304a;color:#fff;font-size:.82rem;font-weight:700;line-height:1.3;transform:translateX(-50%);animation:mo-abre .4s 1s var(--resorte) both}
+
 /* el sorteo del principio, los tratos y lo que pasó mientras no estabas */
 .mo-sorteo,.mo-apreton,.mo-mientras{width:100%;max-width:300px;max-height:100%;overflow:auto;padding:12px 14px;border-radius:18px;background:var(--papel);color:#16304a;border:2px solid #16304a;text-align:center;animation:mo-abre .45s var(--resorte) both}
 .mo-sorteo>b,.mo-mientras>b{font-family:var(--v-num);font-weight:600;font-size:1.1rem}
@@ -149,6 +156,10 @@
 .mo .mo-rapida{display:flex;align-items:center;gap:6px;width:auto;margin:0;padding:6px 11px 6px 7px;min-height:42px;border-radius:12px;background:var(--card);color:var(--v-tinta);border:2px solid var(--v-linea);box-shadow:none;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
 .mo-rapida i{width:12px;height:24px;border-radius:4px;background:var(--g);box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.2)}
 .mo-rapida b{font-family:var(--v-num);font-weight:600;color:var(--j-tx)}
+.mo .mo-rapida.on{border-color:var(--j-c);border-color:var(--j-tx);box-shadow:inset 0 0 0 1.5px var(--j-tx)}
+.mo-obra{flex:none;width:66px;height:66px;color:#4fae74}
+.mo-obra.hotel{color:#d8413a}
+.mo-obra svg{display:block;width:100%;height:100%}
 .mo .mo-aviso{display:flex;align-items:center;gap:8px;width:100%;max-width:400px;min-height:48px;margin:0;padding:5px 14px 5px 8px;border-radius:15px;background:#ffc54d;color:#16304a;border:2px solid #16304a;box-shadow:none;font:inherit;font-size:.9rem;font-weight:700;text-align:left;cursor:pointer;animation:mo-asoma .4s var(--resorte)}
 .mo-aviso span+span{flex:1}
 .mo-aviso b{font-family:var(--v-num);font-weight:600;text-decoration:underline;text-underline-offset:3px}
@@ -265,6 +276,16 @@
 .mo-silla .mo-pz{width:54px;height:64px;font-size:2.4rem;line-height:64px}
 .mo-silla b{max-width:100%;font-family:var(--v-num);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mo-silla small{font-size:.76rem;color:var(--v-suave)}
+.mo-premios{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;width:100%;max-width:360px}
+.mo-premios li{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:12px;background:var(--card);border:1.5px solid var(--v-linea);text-align:left}
+.mo-premios .mo-pz{flex:none;width:30px;height:36px}
+.mo-premios .mo-pz+.mo-pz{margin-left:-14px}
+.mo-premios i{flex:none;width:16px;height:34px;margin:0 7px;border-radius:5px;background:var(--g);box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.18)}
+.mo-premios i.gris{background:#8fa3b5}
+.mo-premios .txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.mo-premios small{font-size:.76rem;font-weight:700;color:var(--v-suave)}
+.mo-premios b{font-size:.94rem;font-weight:700;overflow-wrap:anywhere}
+.mo-premios em{flex:none;font-style:normal;font-family:var(--v-num);font-weight:600;font-variant-numeric:tabular-nums}
 .mo-podio{display:flex;align-items:flex-end;justify-content:center;gap:6px;width:100%;max-width:330px;margin-top:6px}
 .mo-podio div{flex:1 1 0;max-width:106px;display:flex;flex-direction:column;align-items:center;min-width:0}
 .mo-podio .mo-pz{width:54px;height:64px;animation:mo-cae .6s .9s var(--resorte) both}

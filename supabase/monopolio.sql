@@ -46,7 +46,8 @@ create policy "monopolios: leer" on public.monopolios for select using (auth.uid
 -- ========== LO QUE LLAMA LA EDGE FUNCTION ==========
 -- p_quien es la persona que hace la jugada: la función ya revisó su sesión. Nadie más las puede llamar.
 
--- Abrir una mesa. Con tu pareja: solo los dos (más la compu). Con la familia: cualquiera del Recreo que no esté oculto.
+-- Abrir una mesa. Con tu pareja: solo los dos (más la compu). Con la familia: cualquiera del Recreo que no
+-- esté oculto (también los cuatro juntos).
 -- Una mesa a la vez por cada grupo de personas: si ya hay una abierta, devuelve esa. Las olvidadas se cancelan solas
 -- (una invitación a los 3 días; una partida al mes sin moverse).
 create or replace function public.monopolio_crear(p_quien uuid, p_invitados uuid[], p_partida jsonb, p_estado text,

@@ -269,12 +269,54 @@ ok([0, 10, 20, 30].map((c) => T[c].t).join() === "salida,carcel,libre,policia", 
   ok(M.aplicar(m, "fer", { t: "rendirse" }, semilla(1)).S.fin.por === "compus", "si solo quedan compus, se termina");
 }
 
+
+// ---------- cuando casi no quedan casas: a subasta ----------
+{
+  const lista = (x = {}) => dar(dar(mesa(2, Object.assign({ casas: 1 }, x)), 0, 1, 3), 1, 6, 8, 9); // fer: café; eli: celeste
+  let S = va(lista(), 0, { t: "construir", c: 1 });
+  ok(S.fase === "subasta" && S.sub.que === "casa" && S.sub.j === 0 && S.sub.m === 50 && S.lotes[1].n === 0 && M.esperan(S).join() === "1", "queda una casa y la pueden querer dos: se subasta, y parte con el precio de quien la pidió");
+  ok(no(S, 1, { t: "pujar", m: 60 }) && no(S, 1, { t: "pujar", m: 60, c: 1 }) && no(S, 1, { t: "pujar", m: 50, c: 6 }), "para ofrecer hay que decir en qué calle propia iría, y subir");
+  ok(no(S, 0, { t: "hipotecar", c: 1 }) && no(S, 1, { t: "hipotecar", c: 6 }) && no(S, 1, { t: "ofrecer", para: 0, da: { m: 1 }, pide: { m: 2 } }), "mientras tanto no se mueven los colores completos");
+  const gana = va(va(S, 1, { t: "pujar", m: 75, c: 8 }), 0, { t: "pasar" });
+  ok(gana.lotes[8].n === 1 && gana.casas === 0 && plata(gana) === "1500,1425" && gana.fase === "tirar" && gana.turno === 0 && !gana.sub && gana.log.slice(-1)[0].sub === 1, "gana la oferta más alta: la casa va a su calle y sigue el turno de antes");
+  const queda = va(S, 1, { t: "pasar" });
+  ok(queda.lotes[1].n === 1 && plata(queda) === "1450,1500" && queda.casas === 0, "si nadie da más, se la lleva a precio normal quien la pidió");
+  ok(no(queda, 1, { t: "construir", c: 6 }) === "El banco ya no tiene casas: hay que esperar a que alguien venda", "sin casas en el banco, hay que esperar");
+  ok(va(lista({ casas: 2 }), 0, { t: "construir", c: 1 }).lotes[1].n === 1, "si alcanza para todos, no hay subasta");
+  { const T = lista(); T.js[1].plata = 40; ok(va(T, 0, { t: "construir", c: 1 }).lotes[1].n === 1, "si nadie más la puede pagar, tampoco"); }
+  { const T = lista(); T.lotes[6].h = 1; ok(va(T, 0, { t: "construir", c: 1 }).lotes[1].n === 1, "ni si el otro no tiene dónde ponerla"); }
+  { const T = dar(dar(mesa(2, { casas: 1 }), 0, 1, 3), 1, 31, 32, 34), U = va(T, 0, { t: "construir", c: 1 });
+    ok(/200/.test(no(U, 1, { t: "pujar", m: 90, c: 31 })) && va(va(U, 1, { t: "pujar", m: 200, c: 31 }), 0, { t: "pasar" }).lotes[31].n === 1, "en una calle cara no vale ofrecer menos que lo que cuesta ahí la casa"); }
+  { const T = lista({ casas: 12, hoteles: 1 }); [1, 3, 6, 8, 9].forEach((c) => { T.lotes[c].n = 4; });
+    const U = va(T, 0, { t: "construir", c: 3 }), W = va(va(U, 1, { t: "pujar", m: 120, c: 9 }), 0, { t: "pasar" });
+    ok(U.sub.que === "hotel" && W.lotes[9].n === 5 && W.hoteles === 0 && W.casas === 16 && W.lotes[3].n === 4, "con el último hotel pasa lo mismo, y sus 4 casas vuelven al banco"); }
+  { const T = dar(dar(mesa(3, { casas: 1 }), 0, 1, 3), 1, 6, 8, 9), U = va(T, 0, { t: "construir", c: 1 });
+    ok(M.esperan(U).join() === "1", "quien no tiene dónde ponerla no demora la subasta");
+    const W = va(U, 0, { t: "rendirse" }); ok(W.fase === "subasta" && W.sub.que === "casa" && W.sub.j === -1 && W.sub.m === 0, "si se va quien iba ganando, se empieza de nuevo");
+    const X = va(W, 1, { t: "pujar", m: 50, c: 6 }); ok(X.lotes[6].n === 1 && X.casas === 0 && !X.sub.que, "y se la puede llevar otro; después se subasta lo de quien se fue"); }
+}
+
+// ---------- lo que se festeja y se cuenta al final ----------
+{
+  let S = dar(mesa(2), 0, 1); S.js[0].pos = 1; S = va(va(S, 0, { t: "tirar" }, dados(1, 1)), 0, { t: "comprar" });
+  ok(S.log.some((e) => e.t === "color" && e.j === 0 && e.g === "cafe") && S.est.d[0] === 1, "al completar un color se anota para festejarlo, y se cuentan los dobles");
+  S = dar(mesa(2), 1, 6); S.js[0].pos = 1; S = va(S, 0, { t: "tirar" }, dados(2, 3));
+  ok(S.est.r.join() === "0,6" && S.est.c[6] === 6, "se cuentan las rentas: quién las cobró y en qué casilla");
+  S = mesa(2); S.js[0].pos = 27; S = va(S, 0, { t: "tirar" }, dados(1, 2)); ok(S.est.k[0] === 1 && S.est.v[0] === 0, "ir a la cárcel se cuenta, y no es una vuelta");
+  S = mesa(2); S.js[0].pos = 38; S = va(S, 0, { t: "tirar" }, dados(1, 3)); ok(S.est.v[0] === 1, "pasar por la Salida es una vuelta");
+  S = dar(dar(mesa(2), 0, 1), 1, 3); S = va(va(S, 0, { t: "ofrecer", para: 1, da: { m: 90 }, pide: { c: [3] } }), 1, { t: "aceptar", id: 1 });
+  ok(S.est.t.join() === "1,1" && S.log.some((e) => e.t === "color" && e.j === 0), "un trato cuenta para los dos, y también puede completar un color");
+  const vieja = mesa(2); delete vieja.est; vieja.js[0].pos = 27; ok(va(vieja, 0, { t: "tirar" }, dados(1, 2)).est.k[0] === 1, "una mesa que empezó antes de que existieran las cuentas sigue igual");
+  S = mesa(2, { largo: 2, fase: "fin", base: "fin", turno: 1 }); S = va(S, 1, { t: "terminar" });
+  ok(S.ronda === 2 && S.log.slice(-1)[0].u === 1, "al empezar la última ronda, se avisa");
+}
+
 }
 
 // ---------- partidas enteras ----------
 if (QUE !== "reglas") {
 const DE = Number(DESDE), N = Number(HASTA) - DE;
-const cuenta = { partidas: 0, terminadas: 0, turnos: 0, eventos: 0, tratos: 0, ofertas: 0, subastas: 0, hoteles: 0, quiebras: 0, deudas: 0, max: 0 };
+const cuenta = { partidas: 0, terminadas: 0, turnos: 0, eventos: 0, tratos: 0, ofertas: 0, subastas: 0, disputas: 0, hoteles: 0, quiebras: 0, deudas: 0, max: 0 };
 const errores = new Map();
 const raro = (txt, k) => { if (!errores.has(txt)) errores.set(txt, k); };
 function revisar(S, k) {
@@ -298,7 +340,7 @@ for (let k = DE; k < DE + N; k++) {
     S.log.filter((e) => e.n > visto).forEach((e) => {
       if (e.n !== visto + 1) raro("se saltó una anotación", k);
       visto = e.n; M.mostrar(V, e); cuenta.eventos++;
-      if (e.t === "turno") cuenta.turnos++; if (e.t === "trato") cuenta.tratos++; if (e.t === "oferta") cuenta.ofertas++; if (e.t === "sub") cuenta.subastas++;
+      if (e.t === "turno") cuenta.turnos++; if (e.t === "trato") cuenta.tratos++; if (e.t === "oferta") cuenta.ofertas++; if (e.t === "sub") cuenta.subastas++; if (e.t === "sub" && e.que) cuenta.disputas++;
       if (e.t === "casa" && e.k === 5) cuenta.hoteles++; if (e.t === "quiebra") cuenta.quiebras++; if (e.t === "deuda") cuenta.deudas++;
     });
     if (JSON.stringify(V) !== JSON.stringify(M.vista(S)) && JSON.stringify(ordena(V)) !== JSON.stringify(ordena(M.vista(S)))) raro(`lo que se ve no calza con la partida tras «${S.log[S.log.length - 1].t}»`, k);

@@ -1,0 +1,129 @@
+/* ===== Monopolio 🎩 · el tablero desplegable (ver juegos/monopolio-tablero.js) =====
+   Un libro pop-up de papel recortado: el tablero acostado en 3D y encima, paradas, las fichas, las casas, los dados y
+   la cordillera. Todo es CSS y SVG chiquitos; lo que se mueve usa solo transform y opacity.
+   Lo usan las dos apps y el archivo es el mismo en las dos (lo revisa familia/herramientas/paridad.mjs): la letra llega
+   por --v-num y, se evita lo que los navegadores viejos no entienden. */
+.mo-escena{--tinta:#16304a;--hielo:#f1f6f9;--hielo-2:#dfeaf0;--mar:#1e6e8c;--mar-2:#2a93a8;--sol:#ffc54d;--coral:#f2604b;
+  --cafe:#8c5a3c;--celeste:#8fd3f0;--rosa:#e5579b;--naranja:#f49b3f;--rojo:#e2453c;--amarillo:#f7cf3d;--verde:#3fa667;--azul:#2f5fc4;
+  position:relative;overflow:hidden;border-radius:26px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+  background:linear-gradient(180deg,#8fd0ea 0%,#c3e7f1 38%,#ffe9c9 70%,#f6cfa6 100%)}
+.mo-camara{position:absolute;top:0;right:0;bottom:0;left:0;perspective:820px;perspective-origin:50% 22%}
+.mo-tablero{position:absolute;left:50%;top:50%;transform-style:preserve-3d;will-change:transform;color:var(--tinta);font:600 16px/1 var(--v-num);letter-spacing:0}
+.mo-tablero>*{position:absolute}
+
+/* ---------- el papel ---------- */
+.mo-papel{top:-26px;right:-26px;bottom:-26px;left:-26px;border-radius:26px;background:#16304a;
+  background:linear-gradient(135deg,#1d3d5c,#122840);box-shadow:inset 0 0 0 3px rgba(255,255,255,.14),0 0 0 7px #0d2034}
+.mo-mar{position:absolute;top:134px;right:134px;bottom:134px;left:134px;background:#1f7391;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.05) 0 3px,rgba(255,255,255,0) 3px 30px),radial-gradient(circle at 50% 50%,#2a93a8,#1e6e8c 72%)}
+
+/* ---------- las casillas ---------- */
+.mo-lado{left:0;pointer-events:none}
+.mo-escena .mo-celda{position:absolute;top:0;height:108px;min-width:0;min-height:0;max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;pointer-events:auto;cursor:pointer;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:#f1f6f9;color:#16304a;outline:1.5px solid #16304a;outline-offset:-.75px;
+  font-family:var(--v-num);font-weight:600;letter-spacing:0;text-align:center;text-shadow:none;text-transform:none;white-space:normal;opacity:1;filter:none;animation:none;transition:none;touch-action:none}
+.mo-escena .mo-celda:active{transform:none;box-shadow:none}
+.mo-celda b{display:block;padding:5px 2px 0;font-size:12.5px;font-weight:600;line-height:1;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none;transform:scaleY(1.16);transform-origin:50% 0}
+.mo-celda b.largo{font-size:11.2px}
+.mo-celda b.muy{font-size:10px}
+.mo-celda small{display:block;padding:0 1px 5px;font-size:12px;font-weight:600;line-height:1;color:#2d4d6a;transform:scaleY(1.16);transform-origin:50% 100%}
+.mo-franja{flex:none;display:block;width:100%;height:27px;background:var(--g);border-bottom:1.5px solid #16304a;box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -4px 0 rgba(0,0,0,.08)}
+.mo-celda.g-cafe{--g:var(--cafe)}.mo-celda.g-celeste{--g:var(--celeste)}.mo-celda.g-rosa{--g:var(--rosa)}.mo-celda.g-naranja{--g:var(--naranja)}
+.mo-celda.g-rojo{--g:var(--rojo)}.mo-celda.g-amarillo{--g:var(--amarillo)}.mo-celda.g-verde{--g:var(--verde)}.mo-celda.g-azul{--g:var(--azul)}
+.mo-celda.t-calle b{flex:1;padding-top:4px}
+.mo-ico{display:grid;place-items:center;flex:1;min-height:0}
+.mo-ico svg{display:block;width:44px;height:44px}
+.mo-celda.t-suerte{background:#ffeedd}.mo-celda.t-arca{background:#fff4d2}
+.mo-celda.t-suerte .mo-ico svg{width:46px;height:54px}
+.mo-celda.hipo{background:#c9d4db;color:#546b7e}
+.mo-celda.hipo::after{content:"HIPOTECADA";position:absolute;left:-20px;right:-20px;top:72px;padding:3px 0;background:#546b7e;color:#fff;font-size:9px;font-weight:700;letter-spacing:.04em;line-height:1;transform:rotate(-24deg)}
+.mo-celda.hipo .mo-franja{opacity:.45}
+
+/* las cuatro esquinas: el texto va en diagonal, porque ahí la cámara mira a 45° */
+.mo-esq{position:absolute;left:50%;top:50%;width:128px;height:128px;margin:-64px 0 0 -64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transform:rotate(-45deg)}
+.mo-esq b,.mo-esq small{padding:0;transform:none}
+.mo-esq b{font-size:14px;line-height:1}
+.mo-esq b.gr{font-size:25px;letter-spacing:.02em;color:#c93a26}
+.mo-esq small{font-size:9.5px;max-width:84px;line-height:1.05}
+.mo-esq svg{display:block;width:58px;height:auto}
+.mo-celda.t-salida{background:#ffe3dc}.mo-celda.t-salida .mo-esq svg{width:64px}
+.mo-celda.t-libre{background:#dff3e3}.mo-celda.t-policia{background:#dfe9fb}
+.mo-celda.t-carcel{background:#e6eef2}
+.mo-celda.t-carcel::before{content:"";position:absolute;top:0;left:0;width:77px;height:77px;background:#f49b3f;box-shadow:0 0 0 1.5px #16304a}
+.mo-celda.t-carcel .mo-esq{width:76px;height:76px;left:0;top:0;margin:0;gap:3px}
+.mo-esq .ch{font-size:13px}
+.mo-reja{width:42px;height:34px;border-radius:4px;background:#ffd9a6;display:flex;justify-content:space-around;box-shadow:0 0 0 2.5px #16304a}
+.mo-reja i{width:3px;height:100%;background:#16304a}
+.mo-celda .visita{position:absolute;padding:0;font-size:13px;font-weight:600;line-height:30px;height:30px;transform:none}
+.mo-celda .visita.uno{left:0;bottom:0;width:80px}
+.mo-celda .visita.dos{right:0;top:0;width:78px;margin-right:-24px;margin-top:24px;transform:rotate(-90deg);transform-origin:50% 50%}
+
+/* la pestaña de papel que dice de quién es */
+.mo-pestana{position:absolute;top:107px;height:22px;display:block;transform-origin:50% 0}
+.mo-pestana[hidden]{display:none}
+.mo-pestana::before{content:"";position:absolute;top:0;right:4px;bottom:0;left:4px;border-radius:0 0 11px 11px;background:var(--c);box-shadow:inset 0 5px 5px -4px rgba(0,0,0,.4),0 0 0 1.5px rgba(255,255,255,.8)}
+.mo-pestana i{position:absolute;left:50%;top:1px;width:32px;height:19px;margin-left:-16px;border-radius:10px;background:#f1f6f9}
+.mo-pestana svg{display:block;width:20px;height:24px;margin:-4px auto 0}
+.mo-pestana.hipo::before,.mo-pestana.hipo i{opacity:.55}
+
+/* ---------- la isla del centro ---------- */
+.mo-paisaje{width:0;height:0;transform-style:preserve-3d;pointer-events:none}
+.mo-disco{position:absolute;width:350px;height:350px;margin:-175px 0 0 -175px;border-radius:50%;background:#bfe3c6;
+  background:radial-gradient(circle at 50% 42%,#cdebc9 0 56%,#a9d8b2 56.500%);border:7px solid #f3e3b8;box-shadow:0 0 0 14px rgba(159,226,222,.55),0 0 0 34px rgba(159,226,222,.22)}
+.mo-mazo{position:absolute;width:56px;height:80px;margin:-40px 0 0 -28px;border-radius:7px;border:2px solid #fff;background:#f49b3f;box-shadow:0 0 0 1px rgba(22,48,74,.5);display:grid;place-items:center}
+.mo-mazo.z-a{background:#f7cf3d}
+.mo-mazo span{display:grid;place-items:center;width:40px;height:54px;border-radius:6px;background:#fff}
+.mo-mazo svg{display:block;width:31px;height:36px}
+.mo-luz{width:70px;height:108px;margin:-54px 0 0 -35px;border-radius:4px;background:rgba(255,197,77,.55);box-shadow:inset 0 0 0 4px #ffc54d;pointer-events:none;transition:opacity .22s ease-out}
+.mo-luz.fuerte{background:rgba(255,197,77,.34);box-shadow:inset 0 0 0 5px #ffc54d,0 0 20px 5px rgba(255,197,77,.75)}
+
+.mo-capa{position:absolute;transform-origin:50% 100%}
+.mo-capa svg{display:block;width:100%;height:100%;overflow:visible}
+.mo-astro{fill:#ffc54d}
+.mo-nube{fill:#fff}
+.mo-letrero{font:700 39px var(--v-num);letter-spacing:.03em;fill:#f2604b;stroke:#fff;stroke-width:8px;stroke-linejoin:round;paint-order:stroke}
+
+/* ---------- las fichas ---------- */
+.mo-ficha{width:50px;height:60px;margin:-53px 0 0 -25px;transform-origin:50% 53px;pointer-events:none}
+.mo-ficha[hidden],.mo-sombra[hidden],.mo-dados[hidden]{display:none}
+.mo-figura{position:absolute;top:0;right:0;bottom:0;left:0}
+.mo-figura svg{display:block;width:100%;height:100%;overflow:visible}
+.mo-ficha.turno .mo-figura{animation:mo-respira 1.7s ease-in-out infinite;transform-origin:50% 88%}
+@keyframes mo-respira{50%{transform:translateY(-3px) scale(1.05)}}
+.mo-sombra{width:46px;height:24px;margin:-14px 0 0 -23px;border-radius:50%;background:radial-gradient(closest-side,rgba(10,26,42,.5),rgba(10,26,42,0));pointer-events:none}
+.mo-barrotes{position:absolute;left:3px;right:3px;top:2px;bottom:1px;display:none;justify-content:space-around;border-radius:6px 6px 3px 3px;box-shadow:inset 0 4px 0 #16304a,inset 0 -4px 0 #16304a}
+.mo-barrotes i{width:4px;height:100%;border-radius:2px;background:#24415f;background:linear-gradient(90deg,#4d6e8d,#16304a)}
+.mo-ficha.preso .mo-barrotes{display:flex}
+.mo-ficha.cae .mo-barrotes{animation:mo-cierra .42s cubic-bezier(.5,0,.9,.6) both}
+.mo-ficha.sale .mo-barrotes{animation:mo-abre .34s ease-in both}
+@keyframes mo-cierra{0%{transform:translateY(-90px);opacity:0}30%{opacity:1}72%{transform:none}84%{transform:translateY(-5px)}100%{transform:none}}
+@keyframes mo-abre{to{transform:translateY(-80px);opacity:0}}
+
+/* ---------- las casas ---------- */
+.mo-casa{width:0;height:0;transform-style:preserve-3d;pointer-events:none;--m1:#4cc47c;--m2:#349a5d;--t1:#35a163;--t2:#22774a}
+.mo-casa.hotel{--m1:#f0594c;--m2:#c63a30;--t1:#b9322a;--t2:#93231d}
+.mo-casa i{position:absolute;left:0;top:0;display:block;transform-origin:0 0}
+.mo-casa .muro{background:var(--m1)}
+.mo-casa .lado{background:var(--m2)}
+.mo-casa .techo.uno{background:var(--t1)}.mo-casa .techo.dos{background:var(--t2)}
+
+/* ---------- los dados ---------- */
+.mo-dados{width:0;height:0;transform-style:preserve-3d;pointer-events:none}
+.mo-dados.calienta .mo-cara{opacity:.01}
+.mo-dados.calienta .mo-dado-sombra{visibility:hidden}
+.mo-dado{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;transform-style:preserve-3d}
+.mo-cara{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;padding:4px;
+  border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1.5px #cfdde6,inset 0 0 7px rgba(22,48,74,.2)}
+.mo-cara u{width:6.5px;height:6.5px;border-radius:50%;background:#16304a;text-decoration:none}
+.mo-cara u.no{visibility:hidden}
+.mo-cara.uno u:not(.no){width:11px;height:11px;background:#f2604b}
+.mo-dado-sombra{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(closest-side,rgba(8,22,36,.75),rgba(8,22,36,0))}
+
+/* ---------- de noche: el mismo tablero, con otra luz ---------- */
+@media (prefers-color-scheme:dark){
+  .mo-escena{background:linear-gradient(180deg,#0c1530 0%,#1a2850 42%,#3a3c72 72%,#6d4f7e 100%)}
+  .mo-astro{fill:#fff6da}
+  .mo-nube{fill:#5d6c9c}
+  .mo-camara::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(10,18,44,.16);pointer-events:none}
+}
+@media (prefers-reduced-motion:reduce){.mo-tablero *{animation:none!important;transition:none!important}}

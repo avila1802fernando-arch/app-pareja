@@ -2,12 +2,13 @@
   "name": "recreo-pruebas-sql",
   "private": true,
   "type": "module",
-  "description": "Prueba familia.sql, las sesiones de pareja de schema.sql, la batalla naval (batalla.sql), el UNO (uno.sql), Tu espacio (psicologo.sql) y el termómetro de pareja (termometro.sql) en un Postgres local (PGlite), y los motores de los dos juegos en vivo en Node. No toca la base real.",
+  "description": "Prueba familia.sql, las sesiones de pareja de schema.sql, la batalla naval (batalla.sql), el UNO (uno.sql), el Monopolio (monopolio.sql, con su función), los juegos para dos (duos.sql), Tu espacio (psicologo.sql) y el termómetro de pareja (termometro.sql) en un Postgres local (PGlite), y los motores de los tres juegos en vivo en Node. No toca la base real.",
   "scripts": {
     "test": "node familia.mjs",
     "test:sesiones": "node sesiones.mjs",
     "test:batalla": "node batalla.mjs && node batalla-motor.mjs",
     "test:uno": "node uno.mjs && node uno-motor.mjs",
+    "test:monopolio": "node monopolio.mjs && node monopolio-motor.mjs reglas && node monopolio-motor.mjs partidas 0 60",
     "test:duos": "node duos.mjs",
     "test:psico": "node psicologo.mjs && node termometro.mjs"
   },

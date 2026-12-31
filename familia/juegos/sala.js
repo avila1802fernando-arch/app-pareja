@@ -3,8 +3,8 @@
 // partida), la práctica que no cuenta y «Retar por WhatsApp». Los juegos viven en lluvia.js, vuelo.js, memoria.js y
 // fusion.js y se anotan con RecreoJuegos.registrar(). Los puntajes van y vienen por RecreoDatos (datos.js).
 // Es la sala de la otra app adaptada a varias personas: en vez de un rival hay «metas», las marcas de los demás.
-// Arriba van los juegos en vivo, para dos a la vez (Batalla naval y UNO): son los mismos de la otra app (batalla.js y
-// uno.js, con sus motores y estilos) y aquí cada uno reta a cualquiera de la familia.
+// Arriba van los juegos en vivo (Monopolio, UNO y Batalla naval): son los mismos de la otra app (monopolio.js, uno.js y
+// batalla.js, con sus motores y estilos) y aquí cada uno reta a cualquiera de la familia.
 (() => {
   "use strict";
   const D = window.RecreoDatos;
@@ -463,30 +463,39 @@
     window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank", "noopener");
   }
 
-  // ---------- juegos en vivo, para dos a la vez: Batalla naval ⚓ (batalla.js) y UNO 🃏 (uno.js) ----------
-  // Cada uno con su motor y su hoja de estilos (uno.css usa piezas de batalla.css, así que va después). Se bajan
-  // después de entrar, así no demoran la app. Se reta a cualquiera de la familia; las partidas con Fernando también
-  // las ve él desde la otra app. vivo-canal.js (el canal de tiempo real que se vuelve a abrir solo) va antes que todos.
-  const EN_VIVO = [{ id: "batalla", global: "Batalla" }, { id: "uno", global: "Uno" }];
+  // ---------- juegos en vivo: Batalla naval ⚓ (batalla.js), UNO 🃏 (uno.js) y Monopolio 🎩 (monopolio.js) ----------
+  // Los dos primeros son para dos a la vez; en el Monopolio caben hasta seis en la misma mesa. Cada uno con su motor y
+  // su hoja de estilos (las de uno y monopolio usan piezas de batalla.css, así que van después). Se bajan después de
+  // entrar, así no demoran la app. Se reta a cualquiera de la familia; las partidas con Fernando también las ve él
+  // desde la otra app. vivo-canal.js (el canal de tiempo real que se vuelve a abrir solo) va antes que todos.
+  // De cada juego: id (sus archivos: id-motor.js, id.js e id.css), mas (otros .js, que traen su .css del mismo nombre),
+  // global (lo que deja en window) y piezas (lo que dejan los demás). Si una pieza no se pudo bajar, ese juego no sale y
+  // los otros siguen igual. Van de abajo hacia arriba: el último queda primero en la sala.
+  const EN_VIVO = [
+    { id: "batalla", global: "Batalla" },
+    { id: "uno", global: "Uno" },
+    { id: "monopolio", global: "Monopolio", mas: ["monopolio-tablero"], piezas: ["MonopolioMotor", "MonopolioTablero"] },
+  ];
+  const listo = (g) => !!window[g.global] && (g.piezas || []).every((p) => window[p]);
   let enVivo = null, conectadoComo = null;
   const vivas = {};
   function bajarEnVivo() {
     if (enVivo) return enVivo;
-    const css = EN_VIVO.map((g) => {
+    const css = [].concat(...EN_VIVO.map((g) => (g.mas || []).concat(g.id))).map((j) => {
       const l = document.createElement("link");
-      l.rel = "stylesheet"; l.href = `/juegos/${g.id}.css`; document.head.append(l);
+      l.rel = "stylesheet"; l.href = `/juegos/${j}.css`; document.head.append(l);
       return l;
     });
-    enVivo = new Promise((listo) => {
+    enVivo = new Promise((fin) => {
       const archivos = ["vivo-canal"];
-      EN_VIVO.forEach((g) => archivos.push(`${g.id}-motor`, g.id));
+      EN_VIVO.forEach((g) => archivos.push(`${g.id}-motor`, ...(g.mas || []), g.id));
       archivos.forEach((j, i) => {
         const s = document.createElement("script");
         s.src = `/juegos/${j}.js`; s.async = false;
-        if (i === archivos.length - 1) s.onload = s.onerror = listo;
+        if (i === archivos.length - 1) s.onload = s.onerror = fin;
         document.body.append(s);
       });
-    }).then(() => { if (!window.VivoCanal || !EN_VIVO.some((g) => window[g.global])) { enVivo = null; css.forEach((l) => l.remove()); } }); // sin red: se reintenta la próxima vez
+    }).then(() => { if (!window.VivoCanal || !EN_VIVO.some(listo)) { enVivo = null; css.forEach((l) => l.remove()); } }); // sin red: se reintenta la próxima vez
     return enVivo;
   }
   // Con quién se puede jugar: todos los de la familia menos yo (la que está oculta ni llega: RLS no la deja ver)
@@ -496,7 +505,7 @@
     const y = yo();
     if (!X || !y.id) return;
     EN_VIVO.forEach((g) => {
-      if (!window[g.global]) return;
+      if (!listo(g)) return;
       if (conectadoComo === y.id) { window[g.global].rivales(rivalesEnVivo()); return; }
       window[g.global].iniciar({
         app: "recreo", sb: X.prueba ? null : X.sb, prueba: !!X.prueba, yo: { id: y.id, nombre: y.nombre, avatar: y.avatar, color: y.color },
@@ -509,17 +518,19 @@
     pintarEnVivo();
   }
   const ponerEnVivo = () => bajarEnVivo().then(conectarEnVivo);
-  // Las tarjetas se cambian solas cuando algo pasa en el juego (sin redibujar el resto de la sala); van arriba de
-  // todo: primero el UNO y después la batalla
+  // Las tarjetas se cambian solas cuando algo pasa en el juego (sin redibujar el resto de la sala). Van arriba de todo:
+  // el Monopolio, el UNO y la batalla, en ese orden aunque alguna aparezca después que las otras.
   function pintarEnVivo() {
     const lista = $("juegos-lista");
     if (!lista || !X || !conectadoComo) return;
-    EN_VIVO.forEach((g) => {
-      if (!window[g.global]) return;
+    EN_VIVO.forEach((g, i) => {
+      if (!listo(g)) return;
       const n = window[g.global].tarjeta();
       if (!n) return;
       const vieja = vivas[g.id], tenia = !!vieja && document.activeElement === vieja;
-      if (vieja && vieja.parentNode === lista) vieja.replaceWith(n); else lista.prepend(n);
+      const arriba = EN_VIVO.slice(i + 1).map((o) => vivas[o.id]).find((c) => c && c.parentNode === lista);
+      if (vieja && vieja.parentNode === lista) vieja.replaceWith(n);
+      else lista.insertBefore(n, arriba ? arriba.nextSibling : lista.firstChild);
       vivas[g.id] = n;
       if (tenia) n.focus({ preventScroll: true });
     });
@@ -537,7 +548,7 @@
   window.addEventListener("recreo:datos", () => { if (X && !actual) pintarSala(); if (X) ponerEnVivo(); });
   window.addEventListener("recreo:tab", (e) => { if (e.detail === "juegos") { entraEn = Date.now(); if (X && !actual) pintarSala(); } });
   // Al volver a la app tras un rato: los juegos en vivo se ponen al día (y vuelven a abrir su canal si se cayó)
-  window.addEventListener("recreo:aldia", () => { if (conectadoComo) EN_VIVO.forEach((g) => { if (window[g.global]) window[g.global].alDia(); }); });
+  window.addEventListener("recreo:aldia", () => { if (conectadoComo) EN_VIVO.forEach((g) => { if (listo(g)) window[g.global].alDia(); }); });
   // "Atrás" (botón o gesto de Android) en plena partida la pausa en vez de tirarla; si no se está jugando, cierra
   window.addEventListener("popstate", () => {
     if (!actual) return;

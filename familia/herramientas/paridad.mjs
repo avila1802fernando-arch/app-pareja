@@ -4,8 +4,9 @@
 //    del juego de Nosotros. Así un récord de Fernando o Martina vale lo mismo que uno de Eli o Maritza.
 // 2. Nada romántico: ninguna palabra ni emoji de pareja en lo que se publica (familia/, sin herramientas/).
 // 3. Nosotros intacto: ningún archivo de la app principal cambió.
-// 4. Juegos en vivo: la batalla naval y el UNO son los mismos archivos en las dos apps, y lo que corre en el Recreo
-//    no usa nada que el navegador viejo del teléfono de Eli no entienda.
+// 4. Juegos en vivo: la batalla naval, el UNO y el Monopolio son los mismos archivos en las dos apps, la función del
+//    Monopolio usa las mismas reglas que la pantalla, y lo que corre en el Recreo no usa nada que el navegador viejo
+//    del teléfono de Eli no entienda.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { execSync } from "node:child_process";
@@ -130,13 +131,20 @@ const cambios = execSync(`git status --porcelain -- ${NOSOTROS.map((p) => `"${p}
 ok(!cambios, "Nosotros sin cambios (public/, schema.sql, avisos.sql, funciones y README)" + (cambios ? `\n      ${cambios.replace(/\n/g, "\n      ")}` : ""));
 
 // ---------- 4. juegos en vivo ----------
-// batalla.js, uno.js, sus motores y sus estilos se usan tal cual en las dos apps: lo propio de cada una llega por el
-// ctx que les pasa su sala.js y por las --v-* de su juegos.css.
-const COMPARTIDOS = ["vivo-canal.js", "batalla-motor.js", "batalla.js", "batalla.css", "uno-motor.js", "uno.js", "uno.css"];
+// batalla.js, uno.js, monopolio.js, sus motores y sus estilos se usan tal cual en las dos apps: lo propio de cada una
+// llega por el ctx que les pasa su sala.js y por las --v-* de su juegos.css.
+const COMPARTIDOS = ["vivo-canal.js", "batalla-motor.js", "batalla.js", "batalla.css", "uno-motor.js", "uno.js", "uno.css",
+  "monopolio-motor.js", "monopolio-tablero.js", "monopolio-tablero.css", "monopolio.js", "monopolio.css"];
 for (const f of COMPARTIDOS) {
   const a = leer(`public/juegos/${f}`), b = leer(`familia/juegos/${f}`);
   const por = a == null ? " (falta en public/juegos)" : b == null ? " (falta en familia/juegos)" : a !== b ? ` (distintos: copiar con  cp public/juegos/${f} familia/juegos/)` : "";
   ok(!por, `juegos/${f} igual en las dos apps${por}`);
+}
+// Las reglas del Monopolio las usan la pantalla y la función `monopolio`: tienen que ser las mismas
+{
+  const a = leer("public/juegos/monopolio-motor.js"), b = leer("supabase/functions/monopolio/motor.js");
+  ok(a != null && a === b, "la función monopolio usa las mismas reglas que la pantalla"
+    + (a != null && a === b ? "" : " (distintas: copiar con  cp public/juegos/monopolio-motor.js supabase/functions/monopolio/motor.js  y volver a publicar la función)"));
 }
 // El navegador del teléfono de Eli es anterior a Chrome 80: en el JavaScript, nada de ?? ni ?. (ni flat/flatMap);
 // en las hojas compartidas, cada color-mix lleva antes un color fijo para la misma propiedad (y ninguna variable se

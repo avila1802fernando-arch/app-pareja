@@ -4,7 +4,8 @@ App aparte (no se publica junto con la otra) para que **Eli** y **Maritza** jueg
 
 - **Juegos**: Lluvia de estrellas, Avioncito de papel, Memoria del Ecuador y Fusión de frutas. Tienen las mismas reglas de puntaje que los de la otra app, así que los récords se pueden comparar.
 - **Juegos en vivo, para dos a la vez**: UNO y Batalla naval, cada uno en su teléfono. Se reta a cualquiera de la familia («¿Con quién juegas?»); Fernando también los juega con ellas desde la otra app, donde salen en «Otros». No hay push: el aviso va por WhatsApp. Son las mismas pantallas de la otra app (`batalla.js`, `uno.js`, sus motores y sus estilos, y `vivo-canal.js`, el canal de tiempo real que se vuelve a abrir solo si se cae): se cambian en `public/juegos/` y se copian aquí tal cual (la revisión avisa si quedaron distintos). Si el tiempo real se corta, con la partida abierta cada teléfono le pregunta a la base cada 5 s, así el turno igual llega.
-- **Base**: el mismo proyecto de Supabase, con tablas propias (`supabase/familia.sql`). Eli y Maritza no pueden leer nada de la otra app. Las partidas en vivo van en las tablas de esos juegos (`supabase/batalla.sql` y `supabase/uno.sql`), marcadas como de familia: solo las ven los dos que juegan.
+- **Monopolio en vivo**: el de siempre, con las reglas tradicionales, en una mesa de 2 a 6 (la compu llena los puestos que falten). Se juega entre los de la familia y con Fernando, y la partida queda guardada para seguirla otro día. También son los mismos archivos de la otra app (`monopolio.js`, la mesa; `monopolio-tablero.js`, el tablero; `monopolio-motor.js`, todas las reglas), pero aquí las casillas llevan los nombres de siempre. Los dados y las cartas los saca la función `monopolio`, que usa una copia exacta de `monopolio-motor.js` (la revisión avisa si quedó distinta).
+- **Base**: el mismo proyecto de Supabase, con tablas propias (`supabase/familia.sql`). Eli y Maritza no pueden leer nada de la otra app. Las partidas en vivo van en las tablas de esos juegos (`supabase/batalla.sql`, `supabase/uno.sql` y `supabase/monopolio.sql`), marcadas como de familia: solo las ven quienes juegan.
 - **Cuentas**: `eli` y `maritza` (correo interno `usuario@familia.invalid`), creadas desde el Recreo por la función `familia-cuenta`. Fernando puede entrar con su cuenta de siempre; Martina está oculta y no puede entrar.
 - **Costo**: cero.
 
@@ -30,7 +31,7 @@ cd supabase/pruebas && npm install --no-package-lock && node familia.mjs
 ```
 
 ```bash
-cd supabase/pruebas && npm run test:batalla && npm run test:uno
+cd supabase/pruebas && npm run test:batalla && npm run test:uno && npm run test:monopolio
 ```
 
 La primera revisa que los juegos tengan el mismo puntaje que los originales, que no haya nada romántico, que la otra app siga intacta, que los juegos en vivo sean los mismos archivos en las dos apps y que nada use algo que el navegador viejo del teléfono de Eli no entienda. La segunda prueba el SQL del Recreo (41 comprobaciones) en un Postgres local, y la tercera el de los juegos en vivo, también las partidas de familia.
@@ -59,6 +60,16 @@ npx supabase db query --linked --project-ref lrsrmblmqvkpltajegqw -f supabase/ba
 
 ```bash
 npx supabase db query --linked --project-ref lrsrmblmqvkpltajegqw -f supabase/uno.sql
+```
+
+El Monopolio, además de su SQL, tiene una función:
+
+```bash
+npx supabase db query --linked --project-ref lrsrmblmqvkpltajegqw -f supabase/monopolio.sql
+```
+
+```bash
+npx supabase functions deploy monopolio --project-ref lrsrmblmqvkpltajegqw --no-verify-jwt --use-api
 ```
 
 Y desde `familia/` (proyecto de Vercel nuevo):

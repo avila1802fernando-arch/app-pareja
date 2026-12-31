@@ -4,6 +4,7 @@
 //   - `eventos_cal` (INSERT / UPDATE / DELETE): cambios del calendario → push a la otra persona
 //   - `batallas` (batalla.sql): el reto de batalla naval, el comienzo y el "¡Avisarle!" → push a la otra persona
 //   - `unos` (uno.sql): el reto de UNO y el "¡Avisarle!" → push a la otra persona
+//   - `monopolios` (monopolio.sql): la invitación, el comienzo y el "¡Avisarle!" → push a la otra persona
 //   - `duos` (duos.sql): Sintonía, Carta a ciegas y Constelaciones: la invitación, el turno de la carta, el final y el
 //     "¡Avisarle!" → push a la otra persona
 //
@@ -60,6 +61,7 @@ type Batalla = {
   listos: string[] | null; turno: string | null; apuesta: string | null;
 };
 type Uno = { id: string; pareja_id: string; creado_por: string; rival: string; estado: string; turno: string | null; apuesta: string | null };
+type Monopolio = { id: string; pareja_id: string; creado_por: string; jugadores: string[]; estado: string; esperan: string[] | null; apuesta: string | null };
 type Duo = {
   id: string; pareja_id: string; juego: string; estado: string; creado_por: string; turno: string | null; ronda: number; total: number;
   resultado: { ganador?: string | null } | null;
@@ -84,6 +86,7 @@ Deno.serve(async (req) => {
   if (payload.table === "eventos_cal") return porCalendario(payload);
   if (payload.table === "batallas") return porBatalla(payload);
   if (payload.table === "unos") return porUno(payload);
+  if (payload.table === "monopolios") return porMonopolio(payload);
   if (payload.table === "duos") return porDuo(payload);
   return ok("ignorado");
 });
@@ -367,6 +370,50 @@ async function porUno(payload: { type: string; record: Uno | null; de?: string }
   } else {
     return ok("ignorado");
   }
+  const enviadas = await enviarPush(sb, para, mensaje);
+  return new Response(JSON.stringify({ enviadas }), { headers: { "content-type": "application/json" } });
+}
+
+// ----- monopolios: la invitación, el comienzo y el "¡Avisarle!" -----
+// INSERT: a quien invitaron (elige su ficha y empieza). EMPIEZA: a quien invitó, que puede haber salido de la app
+// mientras esperaba. AVISO (monopolio_avisar): de parte de `de`, para que el otro vuelva a la mesa.
+async function porMonopolio(payload: { type: string; record: Monopolio | null; de?: string }) {
+  const m = payload.record;
+  if (!m) return ok("sin partida");
+  const otroDe = (id: string) => (m.jugadores ?? []).find((j) => j !== id) ?? null;
+  let para: string | null, mensaje: Mensaje;
+  if (payload.type === "INSERT") {
+    para = otroDe(m.creado_por);
+    const nombre = await nombreDe(m.creado_por);
+    mensaje = {
+      title: `🎩 ${nombre} te invita a un Monopolio`,
+      // la apuesta no va en el aviso (se vería con el teléfono bloqueado): se lee en la app
+      body: "Elige tu ficha y empiezan." + (m.apuesta ? " Hay una apuesta en juego 😏" : ""),
+      tag: "monopolio", url: "/#juegos", vibrate: [80, 60, 80, 60, 200], ttl: 12 * 3600,
+    };
+  } else if (payload.type === "EMPIEZA") {
+    para = m.creado_por;
+    const otro = otroDe(m.creado_por);
+    if (!otro) return ok("empezó sin la otra persona");
+    const nombre = await nombreDe(otro);
+    mensaje = {
+      title: `🎩 ${nombre} ya se sentó a la mesa`,
+      body: (m.esperan ?? []).includes(m.creado_por) ? "¡Empieza el Monopolio y partes tú! 🎲" : "¡Empieza el Monopolio! 🎲",
+      tag: "monopolio", url: "/#juegos", vibrate: [120, 60, 120], ttl: 3600,
+    };
+  } else if (payload.type === "AVISO" && payload.de && (m.jugadores ?? []).includes(payload.de)) {
+    para = otroDe(payload.de);
+    const nombre = await nombreDe(payload.de);
+    mensaje = {
+      title: `🎩 ${nombre} te espera en el Monopolio`,
+      body: m.estado === "espera" ? "Elige tu ficha y empiezan."
+        : para && (m.esperan ?? []).includes(para) ? "¡Te toca jugar! 🎲" : `Vuelve a la mesa: ${nombre} te está esperando.`,
+      tag: "monopolio", url: "/#juegos", vibrate: [120, 60, 120], ttl: 3600,
+    };
+  } else {
+    return ok("ignorado");
+  }
+  if (!para) return ok("sin destinatario");
   const enviadas = await enviarPush(sb, para, mensaje);
   return new Response(JSON.stringify({ enviadas }), { headers: { "content-type": "application/json" } });
 }

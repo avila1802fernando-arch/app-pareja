@@ -1,9 +1,11 @@
 // Juegos en vivo · lo de la pareja (solo en Nosotros)
-// batalla.js y uno.js son los mismos en las dos apps (lo revisa familia/herramientas/paridad.mjs); lo que es solo de
-// la pareja vive aquí y sala.js se lo pasa a cada juego con el rival (rival.adaptador y rival.ideas): las partidas
+// batalla.js, uno.js y monopolio.js son los mismos en las dos apps (lo revisa familia/herramientas/paridad.mjs); lo que
+// es solo de la pareja vive aquí y sala.js se lo pasa a cada juego con el rival (rival.adaptador y rival.ideas): las partidas
 // van por la pareja (batalla_crear, uno_crear), el tiempo real se filtra por pareja_id y "¡Avisarle!" manda una push
 // (batalla_avisar, uno_avisar). Los canales se llaman igual que antes, así la presencia sigue andando con la versión
 // anterior de la app mientras alguno no la actualice.
+// El Monopolio no necesita un adaptador completo (su mesa, de 2 a 6, la lleva la función `monopolio`, igual en las dos
+// apps): de aquí solo toma las ciudades del tablero de los dos y el "¡Avisarle!".
 (() => {
   "use strict";
   // Ideas de apuesta para los dos
@@ -99,5 +101,21 @@
     });
   }
 
-  window.VivoPareja = { IDEAS, batalla, uno };
+  // Monopolio: el tablero de los dos es un viaje de Ecuador a Chile (casilla → nombre; las que no están quedan con el de
+  // siempre). Vive aquí y no en los archivos compartidos porque en el Recreo no puede aparecer nada de la pareja, ni
+  // Talca: allá el tablero sale con los nombres de siempre.
+  const CIUDADES = {
+    1: "Montañita", 3: "Salinas", 5: "Tren de Alausí", 6: "Otavalo", 8: "Mindo", 9: "Baños",
+    11: "Loja", 13: "Cuenca", 14: "Guayaquil", 15: "Aeropuerto de Quito", 16: "Quito", 18: "Vilcabamba", 19: "Galápagos",
+    21: "Arica", 23: "Iquique", 24: "San Pedro", 25: "Aeropuerto de Santiago", 26: "La Serena", 27: "Valparaíso", 29: "Viña del Mar",
+    31: "Santiago", 32: "Pucón", 34: "Chiloé", 35: "Tren a Talca", 37: "Torres del Paine", 39: "Talca",
+  };
+  function monopolio(sb) {
+    return {
+      nombres: CIUDADES,
+      async avisar(id) { return conError(await sb.rpc("monopolio_avisar", { p_id: id })) === true; },
+    };
+  }
+
+  window.VivoPareja = { IDEAS, batalla, uno, monopolio };
 })();

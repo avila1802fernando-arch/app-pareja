@@ -2,8 +2,8 @@
 // Minijuegos para jugar cada uno en su teléfono. Cada juego guarda el récord de cada uno (tabla `partidas`),
 // la corona 👑 la tiene quien va ganando, al terminar se puede retar al otro y, si le quitas un récord,
 // te ganas su premio secreto 💌 (tabla `premios`). Los juegos viven en corazones.js, vuelo.js, memoria.js
-// y fusion.js, y se anotan con NosotrosJuegos.registrar(). Los juegos en vivo, los dos a la vez (el UNO 🃏 y la
-// Batalla naval ⚓), viven aparte en uno.js y batalla.js: se bajan después de la sala y sus tarjetas van primeras.
+// y fusion.js, y se anotan con NosotrosJuegos.registrar(). Los juegos en vivo (el Monopolio 🎩, el UNO 🃏 y la Batalla
+// naval ⚓) viven aparte, en monopolio.js, uno.js y batalla.js: se bajan después de la sala y sus tarjetas van primeras.
 // Los juegos para dos, solo de la pareja (Sintonía 💞, Carta a ciegas 💌 y Constelaciones ✦), viven en duo.js y uno
 // por archivo: sus tarjetas van después de las en vivo y antes de las de récord.
 // app.js deja lo que hace falta en window.nosotros, avisa con "nosotros:dentro" y, cada vez que se abre
@@ -773,32 +773,41 @@
     if (X.estallido) X.estallido(V.retar, "😏", 6);
   }
 
-  // ---------- Juegos en vivo, para dos a la vez: Batalla naval ⚓ (batalla.js) y UNO 🃏 (uno.js) ----------
-  // Cada uno con su motor y su hoja de estilos (uno.css usa piezas de batalla.css, así que va después). Las pantallas
-  // son las mismas del Recreo; lo de la pareja (sus partidas, los avisos push y las ideas de apuesta) viene de
-  // vivo-pareja.js. Se juega con tu pareja y, en «Otros», con los del Recreo: esas partidas se ven en las dos apps.
+  // ---------- Juegos en vivo: Batalla naval ⚓ (batalla.js), UNO 🃏 (uno.js) y Monopolio 🎩 (monopolio.js) ----------
+  // Los dos primeros son para dos a la vez; en el Monopolio caben hasta seis en la misma mesa. Cada uno con su motor y
+  // su hoja de estilos (las de uno y monopolio usan piezas de batalla.css, así que van después). Las pantallas son las
+  // mismas del Recreo; lo de la pareja (sus partidas, los avisos push, las ideas de apuesta y las ciudades del tablero)
+  // viene de vivo-pareja.js. Se juega con tu pareja y, en «Otros», con los del Recreo: esas partidas se ven en las dos apps.
   // vivo-canal.js (el canal de tiempo real que se vuelve a abrir solo si se cae) va antes que todos. index.html ya lo
   // trae para los otros canales de la app: bajarlo de nuevo solo vuelve a dejar la misma función en window.VivoCanal.
-  const EN_VIVO = [{ id: "batalla", global: "Batalla" }, { id: "uno", global: "Uno" }];
+  // De cada juego: id (sus archivos: id-motor.js, id.js e id.css), mas (otros .js, que traen su .css del mismo nombre),
+  // global (lo que deja en window) y piezas (lo que dejan los demás). Si una pieza no se pudo bajar, ese juego no sale y
+  // los otros siguen igual. Van de abajo hacia arriba: el último queda primero en la sala.
+  const EN_VIVO = [
+    { id: "batalla", global: "Batalla" },
+    { id: "uno", global: "Uno" },
+    { id: "monopolio", global: "Monopolio", mas: ["monopolio-tablero"], piezas: ["MonopolioMotor", "MonopolioTablero"] },
+  ];
+  const listo = (g) => !!window[g.global] && (g.piezas || []).every((p) => window[p]);
   const RECREO = "https://recreo-familia.vercel.app";
   let enVivo = null, conEnVivo = false;
   let delRecreo = [];         // los del Recreo con quienes se puede jugar: { id, nombre, avatar, color, grupo: "otros", enlace }
   function bajarEnVivo() {
     if (enVivo) return enVivo;
-    const css = EN_VIVO.map((g) => {
+    const css = [].concat(...EN_VIVO.map((g) => (g.mas || []).concat(g.id))).map((j) => {
       const l = document.createElement("link");
-      l.rel = "stylesheet"; l.href = `/juegos/${g.id}.css`; document.head.append(l);
+      l.rel = "stylesheet"; l.href = `/juegos/${j}.css`; document.head.append(l);
       return l;
     });
-    enVivo = new Promise((listo) => {
-      const archivos = ["vivo-canal", "vivo-pareja"].concat(EN_VIVO.flatMap((g) => [`${g.id}-motor`, g.id]));
+    enVivo = new Promise((fin) => {
+      const archivos = ["vivo-canal", "vivo-pareja"].concat(...EN_VIVO.map((g) => [`${g.id}-motor`].concat(g.mas || [], g.id)));
       archivos.forEach((j, i) => {
         const s = document.createElement("script");
         s.src = `/juegos/${j}.js`; s.async = false;
-        if (i === archivos.length - 1) s.onload = s.onerror = listo;
+        if (i === archivos.length - 1) s.onload = s.onerror = fin;
         document.body.append(s);
       });
-    }).then(() => { if (!window.VivoCanal || !window.VivoPareja || !EN_VIVO.some((g) => window[g.global])) { enVivo = null; css.forEach((l) => l.remove()); } }); // sin red: se reintenta la próxima vez
+    }).then(() => { if (!window.VivoCanal || !window.VivoPareja || !EN_VIVO.some(listo)) { enVivo = null; css.forEach((l) => l.remove()); } }); // sin red: se reintenta la próxima vez
     return enVivo;
   }
   // Con quién se juega cada uno: primero tu pareja (con su adaptador: partidas de la pareja y push) y después los del
@@ -812,7 +821,7 @@
     if (!X || !X.pareja || !X.otro || !X.otro.id || !window.VivoPareja) return;
     const y = yo();
     EN_VIVO.forEach((g) => {
-      if (!window[g.global]) return;
+      if (!listo(g)) return;
       window[g.global].iniciar({
         app: "nosotros", sb: prueba ? null : X.sb, prueba, yo: { id: y.id, nombre: y.nombre, av: "mio" }, rivales: rivalesEnVivo(g),
         enlace: RECREO, toast, vibrar,
@@ -834,19 +843,21 @@
     if (r.error || !X) return;
     delRecreo = (r.data || []).filter((m) => m.usuario_id !== yo().id && m.usuario_id !== elOtro().id)
       .map((m) => ({ id: m.usuario_id, nombre: m.nombre || "Alguien", avatar: m.avatar || "🙂", color: m.color || "azul", grupo: "otros", enlace: RECREO }));
-    EN_VIVO.forEach((g) => { if (window[g.global]) window[g.global].rivales(rivalesEnVivo(g)); });
+    EN_VIVO.forEach((g) => { if (listo(g)) window[g.global].rivales(rivalesEnVivo(g)); });
   }
-  // Las tarjetas se cambian solas cuando algo pasa en el juego (sin redibujar el resto de la sala). Cada una se pone
-  // primera la primera vez: queda arriba el UNO y después la batalla.
+  // Las tarjetas se cambian solas cuando algo pasa en el juego (sin redibujar el resto de la sala). Van arriba de todo:
+  // el Monopolio, el UNO y la batalla, en ese orden aunque alguna aparezca después que las otras.
   function pintarEnVivo() {
     if (!S || !conEnVivo) return;
     S.vivas = S.vivas || {};
-    EN_VIVO.forEach((g) => {
-      if (!window[g.global]) return;
+    EN_VIVO.forEach((g, i) => {
+      if (!listo(g)) return;
       const n = window[g.global].tarjeta();
       if (!n) return;
       const vieja = S.vivas[g.id], tenia = !!vieja && document.activeElement === vieja;
-      if (vieja && vieja.parentNode === S.lista) vieja.replaceWith(n); else S.lista.prepend(n);
+      const arriba = EN_VIVO.slice(i + 1).map((o) => S.vivas[o.id]).find((c) => c && c.parentNode === S.lista);
+      if (vieja && vieja.parentNode === S.lista) vieja.replaceWith(n);
+      else S.lista.insertBefore(n, arriba ? arriba.nextSibling : S.lista.firstChild);
       S.vivas[g.id] = n;
       if (tenia) n.focus({ preventScroll: true });
     });
@@ -889,10 +900,11 @@
   function pintarDuos() {
     if (!S || !conDuos || !window.Duo) return;
     S.duos = S.duos || {};
+    const enVivoAhora = Object.values(S.vivas || {});
     window.Duo.tarjetas().forEach(([id, n]) => {
       const vieja = S.duos[id], tenia = !!vieja && document.activeElement === vieja;
       if (vieja && vieja.parentNode === S.lista) vieja.replaceWith(n);
-      else S.lista.insertBefore(n, [...S.lista.children].find((c) => !c.classList.contains("bn-carta") && !c.classList.contains("du-carta")) || null);
+      else S.lista.insertBefore(n, [...S.lista.children].find((c) => !enVivoAhora.includes(c) && !c.classList.contains("du-carta")) || null);
       S.duos[id] = n;
       if (tenia) n.focus({ preventScroll: true });
     });
@@ -906,8 +918,8 @@
 
   // Solo para probar en el computador sin iniciar sesión: NosotrosJuegos.probar("vuelo", { marcador: { vuelo: [1200, 1800] } })
   // Los juegos en vivo, en dos pestañas: probar("uno") en una y probar("uno", { soy: "otro" }) en la otra (el lado de tu
-  // pareja); igual con "batalla". En «Otros» salen Eli y Maritza de mentira (sin nadie del otro lado: jugar con ellas
-  // se prueba en el modo prueba del Recreo); { otros: false } los saca.
+  // pareja); igual con "batalla" y "monopolio". En «Otros» salen Eli y Maritza de mentira (sin nadie del otro lado: jugar
+  // con ellas se prueba en el modo prueba del Recreo); { otros: false } los saca.
   function probar(id, op = {}) {
     prueba = true;
     const hoy = new Date().toISOString().slice(0, 10);
@@ -933,7 +945,7 @@
     ];
     montarSala(); S.entraEn = Date.now(); pintarSala();
     const vivo = EN_VIVO.find((g) => g.id === id);
-    bajarEnVivo().then(() => { conectarEnVivo(); if (vivo && window[vivo.global]) window[vivo.global].abrir("vivo"); });
+    bajarEnVivo().then(() => { conectarEnVivo(); if (vivo && listo(vivo)) window[vivo.global].abrir("vivo"); });
     if (id && !vivo) { const def = JUEGOS.find((j) => j.id === id); if (def) abrir(def); }
     return "ok";
   }
@@ -977,7 +989,7 @@
     if (!X || prueba) return;
     if (canal) canal.revisar();
     cargar().then(() => { pintarSala(); marcarPunto(); });
-    if (conEnVivo) { EN_VIVO.forEach((g) => { if (window[g.global]) window[g.global].alDia(); }); cargarRecreo(); }
+    if (conEnVivo) { EN_VIVO.forEach((g) => { if (listo(g)) window[g.global].alDia(); }); cargarRecreo(); }
     if (conDuos && window.Duo) window.Duo.alDia();
   });
   // "Atrás" (botón o gesto de Android) en plena partida la pausa en vez de tirarla; si no se está jugando, cierra

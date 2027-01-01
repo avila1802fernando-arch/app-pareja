@@ -4,7 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Recreo</title>
-  <meta name="description" content="Juegos para jugar en familia, con ranking de todos.">
+  <meta name="description" content="UNO, Monopolio, batalla naval y más, cada uno en su teléfono. Crea tu cuenta gratis y a jugar.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Recreo · juegos para jugar juntos">
+  <meta property="og:description" content="UNO, Monopolio, batalla naval y más, cada uno en su teléfono. Crea tu cuenta gratis y a jugar.">
+  <meta property="og:image" content="https://recreo-familia.vercel.app/icons/icon-512.png">
+  <meta property="og:url" content="https://recreo-familia.vercel.app">
   <meta name="theme-color" content="#FFF6E5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0F1428" media="(prefers-color-scheme: dark)">
   <meta name="mobile-web-app-capable" content="yes">
@@ -63,12 +68,20 @@
     <div class="logo-g">
       <svg aria-hidden="true"><use href="#logo"/></svg>
       <h1>Recreo</h1>
-      <p class="ojo">Juegos en familia</p>
+      <p class="lema">UNO, Monopolio, batalla naval y más, cada uno en su teléfono.</p>
     </div>
-    <h2>¿Quién va a jugar?</h2>
-    <div class="pila" id="personas"></div>
-    <p class="nota centro">La primera vez eliges una contraseña. Después, el teléfono se acuerda de ti.</p>
-    <button type="button" class="enlace centro" id="btn-otra-cuenta">¿Eres Fernando o Martina?</button>
+    <!-- quienes ya entraron en este teléfono -->
+    <div class="pila" id="conocidos-caja" hidden>
+      <h2>¿Quién va a jugar?</h2>
+      <div class="pila" id="conocidos"></div>
+    </div>
+    <div class="pila">
+      <button type="button" class="btn btn-primario btn-ancho" id="btn-crear-cuenta">Crear mi cuenta</button>
+      <button type="button" class="btn btn-sec btn-ancho" id="btn-otra-cuenta">Ya tengo cuenta</button>
+    </div>
+    <p class="nota centro">Es gratis y sin correo: solo un usuario y una contraseña. Después, el teléfono se acuerda de ti.</p>
+    <button type="button" class="enlace centro" id="btn-familia" aria-expanded="false" aria-controls="personas">Soy de la familia de Fernando</button>
+    <div class="pila" id="personas" hidden></div>
     <button type="button" class="btn btn-sec" id="btn-instalar-entrada" hidden><svg class="ico"><use href="#i-instalar"/></svg>Poner el Recreo en mi pantalla</button>
   </section>
 
@@ -87,7 +100,8 @@
     <form id="f-clave" class="pila" novalidate>
       <div class="campo" id="clave-usuario-caja" hidden>
         <label for="clave-usuario">Usuario</label>
-        <input id="clave-usuario" maxlength="24" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="fernando">
+        <input id="clave-usuario" maxlength="24" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="camila23" aria-describedby="clave-usuario-nota">
+        <small class="nota" id="clave-usuario-nota" aria-live="polite"></small>
       </div>
       <input type="text" id="clave-usuario-oculto" autocomplete="username" hidden aria-hidden="true" tabindex="-1">
       <div class="campo">
@@ -107,6 +121,7 @@
       <p class="error" id="clave-error" role="alert"></p>
       <button type="submit" class="btn btn-primario btn-ancho" id="btn-clave">Entrar</button>
     </form>
+    <button type="button" class="enlace centro" id="clave-otro-modo" hidden></button>
     <p class="nota centro" id="clave-olvido">¿Olvidaste tu contraseña? Pídele a Fernando que te ayude: él la puede cambiar.</p>
   </section>
 
@@ -117,7 +132,7 @@
     <div class="vista-personaje"><span class="av xg" id="pj-vista" aria-hidden="true"></span><b id="pj-vista-nombre"></b></div>
     <div class="seccion-yo"><p class="ojo">Tu personaje</p><div class="personajes" id="pj-personajes" role="group" aria-label="Tu personaje"></div></div>
     <div class="seccion-yo"><p class="ojo">Tu color</p><div class="colores" id="pj-colores" role="group" aria-label="Tu color"></div></div>
-    <div class="campo"><label for="pj-nombre">Tu nombre en el ranking</label><input id="pj-nombre" maxlength="20" autocomplete="nickname"></div>
+    <div class="campo"><label for="pj-nombre">Tu nombre en los juegos</label><input id="pj-nombre" maxlength="20" autocomplete="nickname"></div>
     <div class="ajuste"><div><b id="pj-letra-lab">Letra grande</b><small>Todo el texto más grande</small></div><button type="button" class="interruptor" id="pj-letra" role="switch" aria-checked="false" aria-labelledby="pj-letra-lab"></button></div>
     <p class="error" id="pj-error" role="alert"></p>
     <button type="button" class="btn btn-primario btn-ancho" id="pj-listo">¡Listo!</button>
@@ -144,6 +159,10 @@
       <p class="aviso-red" id="sin-red" hidden>Sin internet: mostrando lo último que vimos.</p>
       <section class="novedades tarjeta" id="novedades" hidden aria-labelledby="novedades-titulo"></section>
       <div id="juegos-lista"></div>
+      <section class="invitar tarjeta">
+        <p><b>Mientras más, mejor</b><small>Manda el link: quien lo abra se crea su cuenta y ya pueden jugar.</small></p>
+        <button type="button" class="btn btn-sec" id="btn-invitar"><svg class="ico"><use href="#i-compartir"/></svg>Invitar a alguien</button>
+      </section>
     </div>
 
     <div class="tab" id="tab-ranking" hidden>
@@ -170,11 +189,12 @@
       <div class="seccion-yo"><p class="ojo">Tu personaje</p><div class="personajes" id="yo-personajes" role="group" aria-label="Tu personaje"></div></div>
       <div class="seccion-yo"><p class="ojo">Tu color</p><div class="colores" id="yo-colores" role="group" aria-label="Tu color"></div></div>
       <form class="fila-nombre" id="f-nombre">
-        <div class="campo"><label for="yo-nombre-input">Tu nombre en el ranking</label><input id="yo-nombre-input" maxlength="20" autocomplete="nickname"></div>
+        <div class="campo"><label for="yo-nombre-input">Tu nombre en los juegos</label><input id="yo-nombre-input" maxlength="20" autocomplete="nickname"></div>
         <button type="submit" class="btn btn-sec btn-chico">Guardar</button>
       </form>
       <div class="ajuste"><div><b id="aj-letra-lab">Letra grande</b><small>Todo el texto más grande</small></div><button type="button" class="interruptor" id="aj-letra" role="switch" aria-checked="false" aria-labelledby="aj-letra-lab"></button></div>
       <div class="ajuste"><div><b id="aj-sonido-lab">Sonido</b><small>Los tonos de los juegos</small></div><button type="button" class="interruptor" id="aj-sonido" role="switch" aria-checked="true" aria-labelledby="aj-sonido-lab"></button></div>
+      <div class="ajuste"><div><b id="aj-avisos-lab">Avísame cuando me toque</b><small id="aj-avisos-nota"></small></div><button type="button" class="interruptor" id="aj-avisos" role="switch" aria-checked="false" aria-labelledby="aj-avisos-lab" aria-describedby="aj-avisos-nota"></button></div>
       <div class="ajuste"><div><b id="aj-vibrar-lab">Vibración</b><small>Cuando atrapas algo o pierdes una vida</small></div><button type="button" class="interruptor" id="aj-vibrar" role="switch" aria-checked="true" aria-labelledby="aj-vibrar-lab"></button></div>
       <div class="acciones-yo">
         <button type="button" class="btn btn-sec" id="btn-instalar"><svg class="ico"><use href="#i-instalar"/></svg>Poner el Recreo en mi pantalla</button>

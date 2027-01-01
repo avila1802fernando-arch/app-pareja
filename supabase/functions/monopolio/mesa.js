@@ -3,16 +3,20 @@
 //   { accion: "crear", invitados, compus, ficha, largo, apuesta }  → abre una mesa (o devuelve la que ya hay)
 //   { accion: "jugar", id, jugada }                                → sentarse, tirar, comprar… (JUGADAS de motor.js) y cancelar
 // Contesta { mesa } o { error }: el error es para mostrarlo tal cual.
+// Con cada jugada puede venir "mirando" (quiénes tienen la mesa abierta): a los demás que hagan falta les llega una
+// notificación (avisos.js). avisar(armar, mesa) la manda sin demorar la respuesta; si falla, la jugada vale igual.
+import { avisosDe, avisosDeInvitar } from "./avisos.js";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INTENTOS = 6; // si justo jugó otra persona (dos pujas a la vez), se lee la mesa de nuevo y se revisa otra vez
 
-export async function atender({ M, rpc, quien, datos, azar, ahora }) {
-  if (datos.accion === "crear") return crear({ M, rpc, quien, datos, azar });
-  if (datos.accion === "jugar") return jugar({ M, rpc, quien, datos, azar, ahora });
+export async function atender({ M, rpc, quien, datos, azar, ahora, avisar = () => {} }) {
+  if (datos.accion === "crear") return crear({ M, rpc, quien, datos, avisar });
+  if (datos.accion === "jugar") return jugar({ M, rpc, quien, datos, azar, ahora, avisar });
   return { error: "Pedido desconocido" };
 }
 
-async function crear({ M, rpc, quien, datos }) {
+async function crear({ M, rpc, quien, datos, avisar }) {
   const lista = (Array.isArray(datos.invitados) ? datos.invitados : []).filter((x) => typeof x === "string" && UUID.test(x)).map((x) => x.toLowerCase());
   const invitados = [...new Set(lista)].filter((x) => x !== quien);
   if (!invitados.length) return { error: "Elige con quién jugar" };
@@ -24,11 +28,12 @@ async function crear({ M, rpc, quien, datos }) {
     p_quien: quien, p_invitados: invitados, p_partida: S, p_estado: r.estado, p_esperan: r.esperan, p_mazos: null,
     p_apuesta: typeof datos.apuesta === "string" ? datos.apuesta.replace(/[\u0000-\u001f\u007f]/g, " ").trim() : null,
   });
+  if (d && !d.ya) avisar((nombres) => avisosDeInvitar({ mesa: d.mesa, quien, nombres }), d.mesa);
   return d ? { mesa: d.mesa, ya: d.ya } : { error: "No puedes invitar a esa persona" };
 }
 
-async function jugar({ M, rpc, quien, datos, azar, ahora }) {
-  const jugada = datos.jugada;
+async function jugar({ M, rpc, quien, datos, azar, ahora, avisar }) {
+  const jugada = datos.jugada, mirando = Array.isArray(datos.mirando) ? datos.mirando.filter((x) => typeof x === "string").slice(0, 12) : null;
   if (typeof datos.id !== "string" || !UUID.test(datos.id) || !jugada || typeof jugada !== "object" || JSON.stringify(jugada).length > 2000) {
     return { error: "Pedido desconocido" };
   }
@@ -43,7 +48,10 @@ async function jugar({ M, rpc, quien, datos, azar, ahora }) {
       p_id: datos.id, p_version: d.mesa.version, p_partida: partida, p_mazos: mazos, p_estado: x.estado, p_esperan: x.esperan,
       p_jugadores: x.jugadores, p_ganador: x.ganador,
     });
-    if (mesa) return { mesa };
+    if (mesa) {
+      avisar((nombres) => avisosDe({ M, antes: d.mesa, mesa, quien, mirando, nombres }), mesa);
+      return { mesa };
+    }
   }
   return { error: "Todos jugaron a la vez: intenta de nuevo" };
 }

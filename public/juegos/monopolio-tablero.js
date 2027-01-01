@@ -1,6 +1,8 @@
 // Monopolio 🎩 · el tablero desplegable
 // Un libro pop-up: el tablero está acostado en 3D (transformaciones de CSS, sin librerías ni imágenes), y encima se
-// levantan las fichas, las casas, los dados y la cordillera del centro. La cámara camina por el borde con quien juega:
+// levantan las fichas, las casas, los dados y, en el centro, la ciudad: parte vacía y cada propiedad que se compra
+// levanta su edificio, que crece con las casas y el hotel. El cielo cambia con las rondas (hora), de día a noche, y
+// de noche se encienden las ventanas. La cámara camina por el borde con quien juega:
 // al doblar una esquina, el tablero gira, así lo que se lee siempre queda derecho. Con «ver todo» se aplana y se ve
 // completo. Lo usa monopolio.js; las reglas y los precios vienen de monopolio-motor.js.
 // Nada se dibuja si nada se mueve: hay un solo reloj (requestAnimationFrame) que se apaga cuando todo está quieto.
@@ -36,9 +38,10 @@
     cuy: (c) => `<g fill="#f2b8a0"><ellipse cx="18" cy="60" rx="4.5" ry="2.4"/><ellipse cx="40" cy="60" rx="4.5" ry="2.4"/></g><path d="M7 48c0-12 11-18 23-18 4 0 8-5 14-4 8 1 13 9 13 17 0 11-9 17-26 17S7 59 7 48z" fill="${c}"/><path d="M22 31c7-2 13 0 14 9s-3 19-8 20c-9 0-15-2-18-6 6-5 13-13 12-23z" fill="#fdf3e4"/><path d="M45 26c2 7 1 16-1 22 4 5 12 3 13-5 0-8-5-16-12-17z" fill="#fdf3e4"/>
       <path d="M36 28c-3-7 4-11 8-7 2 3 0 7-3 9z" fill="#c98a6c"/><circle cx="47" cy="37" r="2.4" fill="#2a1a12"/><circle cx="47.8" cy="36.2" r=".8" fill="#fff"/><ellipse cx="55.5" cy="42.5" rx="2.2" ry="1.8" fill="#e58b7b"/><path d="M50 47q3 1.5 5-.5" stroke="#8b5a44" stroke-width="1.2" fill="none" stroke-linecap="round"/>`,
   };
-  function pieza(id, sinBase) {
-    const f = M.ficha(id);
-    return `<svg viewBox="0 0 60 72" aria-hidden="true">${sinBase ? "" : base(f.color)}${FIGURAS[f.id](f.color)}</svg>`;
+  // conBorde: la del tablero, con el contorno blanco de las figuras recortadas (para que resalte sobre cualquier casilla)
+  function pieza(id, sinBase, conBorde) {
+    const f = M.ficha(id), d = FIGURAS[f.id](f.color);
+    return `<svg viewBox="0 0 60 72" aria-hidden="true">${sinBase ? "" : base(f.color)}${conBorde ? `<g stroke="#fff" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">${d}</g>` : ""}${d}</svg>`;
   }
   const ICONO = {
     tren: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 25V13a5 5 0 0 1 5-5h9v7h9a4 4 0 0 1 4 4v6z" fill="#17324c"/><path d="M11 12h8v6h-8z" fill="#bfe0ee"/><path d="M27 8h5v7h-5z" fill="#17324c"/><path d="M5 25h31l3 5H5z" fill="#e8503a"/><g fill="#17324c"><circle cx="12" cy="31" r="4"/><circle cx="22" cy="31" r="4"/><circle cx="32" cy="31" r="4"/></g><g fill="#fff"><circle cx="12" cy="31" r="1.4"/><circle cx="22" cy="31" r="1.4"/><circle cx="32" cy="31" r="1.4"/></g><path d="M30 5c3-3 6 0 9-3" stroke="#9fb6c4" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
@@ -55,14 +58,63 @@
     20: '<b>PARADA LIBRE</b><svg viewBox="0 0 80 46" aria-hidden="true"><path d="M8 44c3-14 4-24 2-34M72 44c-3-14-4-24-2-34" stroke="#7a5230" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M10 10C-2 12 0 4 10 8c-4-10 6-8 4 0 8-6 10 4 0 4M70 10c12 2 10-6 0-2 4-10-6-8-4 0-8-6-10 4 0 4" fill="#3fa667"/><path d="M10 18c16 24 44 24 60 0-8 6-52 6-60 0z" fill="#e8503a"/><path d="M18 26c13 12 31 12 44 0" stroke="#ffd66b" stroke-width="2.6" fill="none"/></svg><small>aquí no pasa nada</small>',
     30: '<b>¡A LA CÁRCEL!</b><svg viewBox="0 0 70 48" aria-hidden="true"><path d="M13 26a20 20 0 1 0 38-9H62V8H31a20 20 0 0 0-18 18z" fill="#2f5fc4"/><circle cx="31" cy="27" r="8" fill="#eaf1f6"/><circle cx="31" cy="27" r="3.5" fill="#e8503a"/><path d="M5 12l5 3M12 3l3 5M3 21h5" stroke="#e8503a" stroke-width="3" stroke-linecap="round"/></svg><small>directo, sin cobrar</small>',
   };
-  // La cordillera del centro: capas de papel recortado, de atrás para adelante
+  // El centro: capas de papel recortado, de atrás para adelante. Las "ciudad" parten vacías (ver CIUDAD)
   const CAPAS = [
     [330, 150, -52, '<svg viewBox="0 0 330 150"><circle class="mo-astro" cx="232" cy="52" r="34"/><g class="mo-nube"><path d="M40 60a13 13 0 0 1 24-7 11 11 0 0 1 18 8 8 8 0 0 1-2 15H44a8.5 8.5 0 0 1-4-16z"/></g></svg>'],
     [340, 128, -34, '<svg viewBox="0 0 340 128"><path d="M0 128l34-62 26 18 42-52 30 34 26-20 44-46 40 48 24-14 38 34 36 60z" fill="#8fb1cb"/><path d="M102 32l-19 23 10-3 8 7 9-8 11 2zM202 0l-24 26 12-3 11 8 10-9 13 4z" fill="#fff"/></svg>'],
     [330, 112, -8, '<svg viewBox="0 0 330 112"><path d="M0 112l40-42 34 10 62-72 12-2 14 2 58 70 40-12 40 20 30 26z" fill="#4c739c"/><path d="M136 8l12-2 14 2 24 29-14-5-9 11-14-9-12 11-9-10-17 5z" fill="#f7fbff"/><path class="mo-humo" d="M148 6c-6-8 6-10 0-18 9 5 14 11 7 18z" fill="#fff"/></svg>'],
-    [320, 62, 22, '<svg viewBox="0 0 320 62"><path d="M0 62c14-34 54-42 84-26 30-26 70-24 98 2 26-18 60-16 82 0 26-12 46 0 56 24z" fill="#3f9b6c"/><path d="M0 62c40-24 80-20 120-10 50-14 140-14 200 10z" fill="#5cb87c"/><g fill="#256b49"><path d="M46 42l8-20 8 20zM64 44l6-15 6 15zM246 44l8-22 8 22zM266 45l6-14 6 14z"/></g><g><path d="M196 46V34l9-8 9 8v12z" fill="#fff"/><path d="M193 35l12-11 12 11-3 1-9-8-9 8z" fill="#e8503a"/><path d="M203 46v-6h4v6z" fill="#8a5a3c"/></g></svg>'],
-    [300, 54, 62, '<svg viewBox="0 0 300 54"><text x="150" y="43" text-anchor="middle" class="mo-letrero">MONOPOLIO</text></svg>'],
+    [340, 190, -16, "atras"], [340, 150, 8, "medio"],
+    [320, 62, 22, '<svg viewBox="0 0 320 62"><path d="M0 62c14-34 54-42 84-26 30-26 70-24 98 2 26-18 60-16 82 0 26-12 46 0 56 24z" fill="#3f9b6c"/><path d="M0 62c40-24 80-20 120-10 50-14 140-14 200 10z" fill="#5cb87c"/><g fill="#256b49"><path d="M46 42l8-20 8 20zM64 44l6-15 6 15zM246 44l8-22 8 22zM266 45l6-14 6 14z"/></g></svg>'],
+    [340, 110, 40, "frente"],
+    [300, 54, 66, '<svg viewBox="0 0 300 54"><text x="150" y="43" text-anchor="middle" class="mo-letrero">MONOPOLIO</text></svg>'],
   ];
+
+  // ---------- la ciudad ----------
+  // Dónde va el edificio de cada propiedad: fila, x y altura (las más caras, atrás y más altas)
+  const CIUDAD = {
+    21: ["atras", -142, 62], 26: ["atras", -108, 78], 31: ["atras", -73, 92], 37: ["atras", -36, 112], 39: ["atras", 4, 126], 34: ["atras", 44, 106], 32: ["atras", 80, 88], 29: ["atras", 114, 76], 27: ["atras", 146, 64],
+    11: ["medio", -148, 40], 13: ["medio", -117, 46], 16: ["medio", -86, 52], 24: ["medio", -54, 64], 12: ["medio", -19, 50], 23: ["medio", 18, 60], 19: ["medio", 53, 56], 18: ["medio", 87, 50], 14: ["medio", 120, 44], 28: ["medio", 150, 46],
+    1: ["frente", -150, 20], 6: ["frente", -124, 25], 5: ["frente", -90, 24], 8: ["frente", -55, 26], 15: ["frente", -19, 24], 25: ["frente", 21, 24], 9: ["frente", 56, 28], 35: ["frente", 91, 24], 3: ["frente", 125, 20],
+  };
+  const PISO = 11; // cuánto crece con cada casa (el hotel, seis pisos)
+  // Las ventanas: dos trazos (encendidas y apagadas) en vez de un nodo por ventana. Cuáles se encienden no cambia nunca.
+  function ventanas(c, w, h, y0) {
+    let si = "", no = "";
+    const n = Math.max(2, Math.floor((w - 5) / 6.5)), paso = (w - 5) / n;
+    for (let f = 0; f * 9 + y0 + 6 < h - 4; f++) for (let k = 0; k < n; k++) {
+      const d = `M${(-w / 2 + 2.5 + paso * k + paso / 2 - 1.8).toFixed(1)} ${(-(h - 6 - f * 9)).toFixed(1)}h3.6v4.6h-3.6z`;
+      if ((c * 7 + f * 5 + k * 3 + f * k) % 5 < 3) si += d; else no += d;
+    }
+    return `<path class="mo-vent" d="${si}"/><path fill="#14304a" fill-opacity=".38" d="${no}"/>`;
+  }
+  function edificio(c, n, color, hipo) {
+    const t = T[c], h0 = CIUDAD[c][2], h = h0 + (n === 5 ? PISO * 6 : n * PISO), w = t.g ? (h0 > 60 ? 30 : 26) : 32;
+    const cuerpo = (alto, an) => `<path d="M${-an / 2} 0V${-alto}H${an / 2}V0z" fill="var(--g)"/><path d="M${-an / 2} 0V${-alto}H${an * 0.16}V0z" fill="#fff" fill-opacity=".26"/><path class="mo-sombra" d="M${-an / 2} 0V${-alto}H${an / 2}V0z"/>`;
+    const bandera = (y) => `<path d="M0 ${y}v-15" stroke="#16304a" stroke-width="1.6" stroke-linecap="round"/><path class="mo-bandera" d="M.8 ${y - 15}h13l-3.500 4.200 3.500 4.300h-13z" fill="${color}" stroke="#fff" stroke-width=".8"/>`;
+    let d;
+    if (t.t === "tren") d = `<path d="M-16 0v-15h32V0z" fill="#f4e6cf"/><path d="M-18-14L0-26l18 12z" fill="#c9503c"/><circle cx="0" cy="-17" r="4.200" fill="#fff" stroke="#16304a" stroke-width="1.2"/><path d="M0-19.500v2.700l1.900 1" stroke="#16304a" stroke-width="1.1" fill="none"/><path class="mo-vent" d="M-12-11h5v11h-5zM-3-11h6v11h-6zM7-11h5v11H7z"/>${bandera(-25)}`;
+    else if (c === 12) d = `<path d="M-15 0v-20h30V0z" fill="#d8dfe6"/><path d="M-11 0c3-20 3-32 1-${h} h9c-2 14-1 26 3 ${h}z" fill="#eef3f6"/><path d="M-9.800-${h - 9}h8.600M-9.400-${h - 16}h8" stroke="#e8503a" stroke-width="3.500"/><path class="mo-vent" d="M5-16h3.600v5H5zM10-16h3v5h-3z"/><path d="M7.500-37l-5 9h4l-2 8 7-10.500H7.500l2.500-6.500z" fill="#ffc83d" stroke="#16304a" stroke-width=".8"/>${bandera(-h)}`;
+    else if (c === 28) d = `<path d="M-9 0l4-28M9 0L5-28M-7-12H7" stroke="#6d8596" stroke-width="2.600" fill="none"/><path d="M-13-28v-14h26v14q-13 7-26 0z" fill="#54b3d6"/><path d="M-14.500-42L0-52l14.500 10z" fill="#2f86ab"/><path d="M-8-38v8" stroke="#fff" stroke-opacity=".6" stroke-width="2.600" stroke-linecap="round"/>${bandera(-51)}`;
+    else {
+      const tipo = c % 4, alto = n === 5 ? h - 12 : h;
+      d = cuerpo(alto, w) + ventanas(c, w, alto, 8) + `<path d="M-3 0v-7h6v7z" fill="#16304a" fill-opacity=".7"/>`;
+      if (n === 5) d += `<g transform="translate(0,${-alto})">${cuerpo(9, w * 0.66)}<path d="M${-w * 0.34}-9h${w * 0.68}v-3h-${w * 0.68}z" fill="#ffc54d"/></g><g class="mo-neon"><rect x="${w / 2 - 3}" y="${-alto + 6}" width="9.500" height="46" rx="2" fill="#c8242f" stroke="#fff" stroke-width="1"/><text transform="translate(${w / 2 + 4.600},${-alto + 29}) rotate(-90)" text-anchor="middle">HOTEL</text></g>`;
+      else if (tipo === 0) d += `<path d="M${-w / 2 - 1.5} ${-alto}h${w + 3}v-3.500h-${w + 3}z" fill="#fff" fill-opacity=".85"/>`;
+      else if (tipo === 1) d += `<path d="M${-w / 2 - 1} ${-alto}L0 ${-alto - 11}l${w / 2 + 1} 11z" fill="var(--g)"/><path d="M${-w / 2 - 1} ${-alto}L0 ${-alto - 11}l${w / 2 + 1} 11z" fill="#16304a" fill-opacity=".3"/>`;
+      else if (tipo === 2) d += `<path d="M${-w * 0.3} ${-alto}v-6h${w * 0.6}v6z" fill="var(--g)"/><path d="M${-w * 0.3} ${-alto}v-6h${w * 0.6}v6z" fill="#fff" fill-opacity=".4"/>`;
+      else d += `<path d="M${-w * 0.36} ${-alto}a${w * 0.36} 8 0 0 1 ${w * 0.72} 0z" fill="#fff" fill-opacity=".8"/>`;
+      d += bandera(-alto - (n === 5 ? 12 : tipo === 1 ? 10 : tipo === 2 ? 6 : tipo === 3 ? 7 : 3));
+    }
+    return `<g class="mo-crece${hipo ? " hipo" : ""}">${d}</g>`;
+  }
+  const filaCiudad = (fila, w, h) => `<svg viewBox="${-w / 2} ${-h} ${w} ${h}">${Object.keys(CIUDAD).filter((c) => CIUDAD[c][0] === fila).map((c) => `<g class="mo-edif${T[c].g ? ` g-${T[c].g}` : ""}" data-c="${c}" transform="translate(${CIUDAD[c][1]},0)"></g>`).join("")}</svg>`;
+
+  // La foto del final: la ciudad que dejó la partida, de noche y con las ventanas encendidas
+  function postal(S) {
+    const fila = (f, y) => `<g transform="translate(0,${y})">${Object.keys(CIUDAD).filter((c) => CIUDAD[c][0] === f && S.lotes[c] && S.lotes[c].d != null && S.lotes[c].d >= 0).map((c) => { const l = S.lotes[c]; return `<g class="mo-edif${T[c].g ? ` g-${T[c].g}` : ""}" transform="translate(${CIUDAD[c][1]},0)">${edificio(Number(c), l.n || 0, M.ficha(S.js[l.d].ficha).color, l.h)}</g>`; }).join("")}</g>`;
+    const estrellas = [-170, -131, -92, -60, -17, 22, 61, 97, 139, 171].map((x, i) => `<circle cx="${x}" cy="${-196 + ((i * 37) % 62)}" r="${i % 3 ? 0.9 : 1.5}"/>`).join("");
+    return `<svg class="mo-postal" viewBox="-180 -212 360 250" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#fff">${estrellas}</g><circle cx="128" cy="-170" r="17" fill="#fff6da"/><path d="M-200-20l46-62 30 30 44-66 50 62 36-40 42 52 34-34 60 58v60h-342z" fill="#2b3a74"/>${fila("atras", -14)}<path d="M-200-22q70-16 150-6t140-4 110 4v80h-400z" fill="#1f4a55"/>${fila("medio", 4)}<path d="M-200-3q90-12 190-4t210-3v60h-400z" fill="#235a58"/>${fila("frente", 18)}<path d="M-200 16h400v40h-400z" fill="#1a3f4b"/></svg>`;
+  }
 
   // ---------- la geometría ----------
   // El centro del tablero es (0, 0). En el lado de abajo (el de la Salida) se avanza hacia la izquierda; los otros tres
@@ -94,14 +146,14 @@
 
   // op: { nombre(c), alTocar(c), alPaso(i, n, c), alArrastrar(), fichas: [id…] }
   function crear(caja, op) {
-    const camara = nodo("div", "mo-camara"), mesa = nodo("div", "mo-tablero");
-    camara.append(mesa); caja.append(camara);
+    const camara = nodo("div", "mo-camara"), mesa = nodo("div", "mo-tablero"), cielo = nodo("div", "mo-cielo", '<i class="manana"></i><i class="dia"></i><i class="tarde"></i><i class="noche"></i>');
+    camara.append(mesa); caja.append(cielo, camara);
     mesa.style.width = mesa.style.height = `${LADO}px`;
     mesa.style.marginLeft = mesa.style.marginTop = `${-LADO / 2}px`;
     const poner = (e, x, y) => { e.style.left = `${LADO / 2 + (x || 0)}px`; e.style.top = `${LADO / 2 + (y || 0)}px`; mesa.append(e); return e; };
 
     // ---------- el papel y las 40 casillas ----------
-    mesa.append(nodo("div", "mo-papel", '<i class="mo-mar"></i>'));
+    mesa.append(nodo("div", "mo-suelo"), nodo("div", "mo-papel", '<i class="mo-mar"></i>'));
     const celdas = [], etiquetas = [];
     for (let s = 0; s < 4; s++) {
       const lado = nodo("div", "mo-lado");
@@ -137,7 +189,7 @@
     // ---------- la isla del centro: los dos mazos y la cordillera ----------
     // Siempre mira de frente y se corre hacia quien camina, para que se vea desde cualquier lado del tablero
     const paisaje = poner(nodo("div", "mo-paisaje")), mazos = {};
-    paisaje.append(nodo("div", "mo-disco"));
+    paisaje.append(nodo("div", "mo-disco", '<svg viewBox="-190 -190 380 380" aria-hidden="true"><circle r="173" fill="none" stroke="#45586b" stroke-width="30"/><circle r="173" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.600" stroke-dasharray="13 11.700"/><circle r="156.500" fill="none" stroke="#f3e3b8" stroke-width="5"/><circle class="mo-faroles" r="189" fill="none" stroke="#ffe98a" stroke-width="6" stroke-linecap="round" stroke-dasharray=".1 32.9"/></svg>'));
     [["s", -118, -9], ["a", 118, 9]].forEach(([z, x, g]) => {
       for (let k = 0; k < 3; k++) { // tres capas: el grosor del montón
         const m = nodo("div", `mo-mazo z-${z}`, k === 2 ? `<span>${z === "s" ? ICONO.suerte : ICONO.arca}</span>` : "");
@@ -146,16 +198,30 @@
       }
     });
     const capas = CAPAS.map(([w, h, y, svg]) => {
-      const c = nodo("div", "mo-capa", svg);
+      const c = nodo("div", svg.charAt(0) === "<" && !/mo-astro|mo-letrero/.test(svg) ? "mo-capa mo-monte" : "mo-capa", svg.charAt(0) === "<" ? svg : filaCiudad(svg, w, h));
       c.style.width = `${w}px`; c.style.height = `${h}px`; c.style.left = `${-w / 2}px`; c.style.top = `${-h}px`;
       paisaje.append(c);
       return { c, y };
     });
+    const edificios = {}; // por propiedad: { g, n, f, h } (lo que tiene dibujado)
+    paisaje.querySelectorAll(".mo-edif").forEach((g) => { edificios[g.dataset.c] = { g, n: -1 }; });
+    // Deja el edificio de c como está la propiedad. n: casas (5, hotel); ficha null: terreno vacío
+    function construir(c, n, ficha, hipo, animar) {
+      const e = edificios[c];
+      if (!e || (e.n === n && e.f === ficha && e.h === !!hipo)) return;
+      const antes = e.f == null ? -1 : e.n;
+      Object.assign(e, { n, f: ficha, h: !!hipo });
+      e.g.innerHTML = ficha == null ? "" : edificio(c, n, M.ficha(ficha).color, hipo);
+      const d = e.g.firstElementChild;
+      if (!animar || poco() || !d || !d.animate || antes === n) return;
+      const alto = (k) => CIUDAD[c][2] + (k === 5 ? PISO * 6 : k * PISO), de = antes < 0 ? 0.02 : alto(antes) / alto(n);
+      d.animate([{ transform: `scaleY(${de})` }, { transform: "scaleY(1.09)", offset: 0.62 }, { transform: "scaleY(.97)", offset: 0.82 }, { transform: "none" }], { duration: 900 / Math.min(2, rapidez), easing: "ease-out" });
+    }
 
     // ---------- las fichas ----------
     const fichas = op.fichas.map((id, j) => {
       const sombra = poner(nodo("div", "mo-sombra")), e = poner(nodo("div", "mo-ficha"));
-      e.innerHTML = `<span class="mo-figura">${pieza(id)}</span><span class="mo-barrotes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+      e.innerHTML = `<span class="mo-figura">${pieza(id, false, true)}</span><span class="mo-barrotes" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
       e.style.setProperty("--c", M.ficha(id).color);
       return { e, sombra, p: 0, z: 0, dx: 0, dy: 0, ex: 1, ey: 1, g: 0, t: 1, xy: null };
     });
@@ -164,7 +230,7 @@
     const PUNTOS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
     const CARAS = { 1: "", 2: "rotateX(-90deg)", 3: "rotateY(90deg)", 4: "rotateY(-90deg)", 5: "rotateX(90deg)", 6: "rotateX(180deg)" };
     const ARRIBA = { 1: [0, 0], 2: [90, 0], 3: [0, -90], 4: [0, 90], 5: [-90, 0], 6: [180, 0] };
-    const TAM = 34, bandeja = poner(nodo("div", "mo-dados")); bandeja.hidden = true;
+    const TAM = 38, bandeja = poner(nodo("div", "mo-dados")); bandeja.hidden = true;
     const dados = [0, 1].map(() => {
       const d = nodo("div", "mo-dado"), s = nodo("div", "mo-dado-sombra");
       for (let v = 1; v <= 6; v++) {
@@ -350,6 +416,7 @@
       if (n === 5) { const e = casita(true, true); pone.push([e, 0]); hay.push(e); }
       else while (hay.length < n) { const e = casita(false, hay.length === n - 1); pone.push([e, hay.length]); hay.push(e); }
       hay.n = n; hay.lejos = false;
+      if (edificios[c] && edificios[c].f != null) construir(c, n, edificios[c].f, false, animar);
       pone.forEach(([e, k]) => { poner(e); ponerCasa(e, c, k, n, animar ? 0 : 1); });
       zona = null; pedir();
       if (!animar) { quita.forEach(([e]) => e.remove()); return Promise.resolve(); }
@@ -362,6 +429,7 @@
       const e = etiquetas[c];
       if (!e) return;
       celdas[c].classList.toggle("hipo", !!hipotecada);
+      construir(c, (casas[c] && casas[c].n) || 0, ficha == null ? null : ficha, hipotecada, animar);
       if (ficha == null) { e.hidden = true; e.innerHTML = ""; return; }
       const f = M.ficha(ficha);
       if (e.dataset.f !== ficha || e.hidden) { e.innerHTML = `<i>${pieza(ficha, true)}</i>`; e.style.setProperty("--c", f.color); e.dataset.f = ficha; }
@@ -496,12 +564,15 @@
       // Dónde está en la pantalla (dentro de la caja): para lo que vuela por encima
       donde(j) { const r = fichas[j].e.getBoundingClientRect(), o = caja.getBoundingClientRect(); return { x: r.left + r.width / 2 - o.left, y: r.top - o.top }; },
       dondeCasilla(c) { return medio(celdas[c]); },
+      dondeDados() { const r = dados.map((d) => d.d.getBoundingClientRect()), o = caja.getBoundingClientRect(); return { x: (r[0].left + r[1].right + r[0].right + r[1].left) / 4 - o.left, y: Math.min(r[0].top, r[1].top) - o.top }; },
+      // La hora del cielo: "manana", "dia", "tarde" o "noche"
+      hora(h) { caja.dataset.hora = h; },
       dondeMazo(z) { return medio(mazos[z === "suerte" || z === "s" ? "s" : "a"]); },
       espera, anima,
       get rapidez() { return rapidez; },
       set rapidez(v) { rapidez = Math.max(0.1, Number(v) || 1); },
       apurarTodo,
-      apagar() { vivo = false; giro = null; clearTimeout(apagaLuz); Array.from(tareas).forEach((x) => x.fin()); tareas.clear(); if (cuadro) cancelAnimationFrame(cuadro); cuadro = 0; quitar.forEach((f) => f()); camara.remove(); },
+      apagar() { vivo = false; giro = null; clearTimeout(apagaLuz); Array.from(tareas).forEach((x) => x.fin()); tareas.clear(); if (cuadro) cancelAnimationFrame(cuadro); cuadro = 0; quitar.forEach((f) => f()); camara.remove(); cielo.remove(); },
     };
     function medio(e) { const r = e.getBoundingClientRect(), o = caja.getBoundingClientRect(); return { x: r.left + r.width / 2 - o.left, y: r.top + r.height / 2 - o.top }; }
     function ubicarBandeja() {
@@ -548,5 +619,5 @@
     return api;
   }
 
-  window.MonopolioTablero = { crear, pieza, ICONO };
+  window.MonopolioTablero = { postal, crear, pieza, ICONO };
 })();

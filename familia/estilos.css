@@ -154,6 +154,12 @@ body.con-barra #app{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 .logo-g{display:flex;flex-direction:column;align-items:center;gap:6px;margin:14px 0 4px;text-align:center}
 .logo-g svg{width:92px;height:92px}
 .logo-g h1{font-size:2.6rem;font-weight:700}
+.logo-g .lema{max-width:28ch;color:var(--tinta-2);font-weight:700;line-height:1.4}
+.invitar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:4px 0 12px;padding:16px}
+.invitar p{flex:1 1 180px}
+.invitar b{display:block;font:600 1.1rem/1.2 var(--f-titulo)}
+.invitar small{display:block;margin-top:3px;color:var(--tinta-2);font-size:.88rem;line-height:1.4}
+.invitar .btn{flex:1 1 180px}
 .quien{display:flex;align-items:center;gap:14px;padding:14px 16px;min-height:88px;width:100%;text-align:left;color:var(--tinta);transition:transform var(--t-rapido) var(--salida)}
 .quien:active{transform:scale(.98)}
 .quien strong{font:600 1.45rem/1.1 var(--f-titulo);display:block}

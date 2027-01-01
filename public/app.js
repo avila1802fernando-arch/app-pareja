@@ -362,7 +362,7 @@
     // Funciones en archivos aparte (noche.js) arrancan con lo que necesitan de aquí
     window.nosotros = {
       sb, toast, estallido, pocoMovimiento, hora, partes, claveDia, miTz, suTz, tzPareja, renderAvatares,
-      lluvia, vibrar, irA, ago, aIso, diaHoy, fechaCorta, plural, subirFoto, aImagen, cargarMomentos,
+      lluvia, vibrar, irA, ago, aIso, avisos, diaHoy, fechaCorta, plural, subirFoto, aImagen, cargarMomentos,
       get user() { return user; }, get perfil() { return perfil; }, get pareja() { return pareja; }, get otro() { return otro; },
     };
     window.dispatchEvent(new Event("nosotros:dentro"));
@@ -3171,6 +3171,23 @@
     return Uint8Array.from(raw, (c) => c.charCodeAt(0));
   }
   // Estado de las notificaciones: texto y botón en Ajustes, atajo en Inicio
+  // Lo mismo para los juegos (el Monopolio ofrece «Avísame cuando me toque»): ver avisos en familia/app.js
+  const avisos = {
+    async estado() {
+      if (isIOS && !isStandalone) return "instalar";
+      if (!("PushManager" in window) || !("Notification" in window)) return "no";
+      if (Notification.permission === "denied") return "bloqueadas";
+      try { const r = await navigator.serviceWorker.getRegistration(), s = r && (await r.pushManager.getSubscription()); return s && Notification.permission === "granted" ? "si" : "pedir"; } catch (e) { return "no"; }
+    },
+    async pedir() {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") return perm === "denied" ? "bloqueadas" : "pedir";
+      const reg = await navigator.serviceWorker.ready;
+      const ok = await guardarSub(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(C.VAPID_PUBLIC_KEY) }));
+      prepararPush();
+      return ok ? "si" : "pedir";
+    },
+  };
   async function prepararPush() {
     const estado = $("push-estado"), hint = $("push-hint"), btn = $("btn-push");
     btn.hidden = true; hint.hidden = true; $("ios-hint").hidden = true;

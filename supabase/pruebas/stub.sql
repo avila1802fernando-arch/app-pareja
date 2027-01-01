@@ -1,6 +1,6 @@
 -- Imitación mínima de Supabase para probar familia.sql en PGlite (NO es la base real)
 create role anon nologin;
-create role authenticated nologin;
+create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth;
 grant usage on schema public to anon, authenticated;
 grant usage on schema auth to anon, authenticated;

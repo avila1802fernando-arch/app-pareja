@@ -1,111 +1,229 @@
 /* ===== UNO 🃏 (ver juegos/uno.js) =====
-   La mesa usa el marco de los juegos (.jv) y las piezas de la batalla naval (bn-…: el cuerpo, el turno, la apuesta,
-   los avisos y el «¿Con quién juegas?»; batalla.css se carga antes), con colores cálidos de mesa de cartas. Las cartas
-   son puro CSS: un sello redondo en el centro y, en el dorso, las rayas y el signo de cada app (--v-rayas, --v-signo).
+   La mesa es del color que va: cuando cambia el color, cambia toda la mesa. Encima van las cartas, que son puro CSS y
+   SVG propios: cada color es un elemento (fuego, sol, hoja y ola) y se reconoce también por su forma. Las cartas se
+   miden en em (1em = su ancho), así son igual de nítidas en la mano, en el pozo o en una regla.
+   La pantalla usa el marco de los juegos (.jv) y las piezas de la batalla naval (bn-…; batalla.css se carga antes).
    Lo usan las dos apps y el archivo es el mismo en las dos (lo revisa familia/herramientas/paridad.mjs); lo de los
-   navegadores viejos es igual que en batalla.css.
-   Lo que se anima al llegar (una carta, el turno) recibe --d: así no vuelve a empezar cuando la pantalla se redibuja. */
-.uno,.uno-tarjeta{--j-a:#ff8a5c;--j-b:#ffc94d;--j-c:#c4452f;--u-r:#e23b4e;--u-a:#f4b42c;--u-v:#22a05b;--u-z:#2c79d6;--u-x:#2d2333}
-.col-r{--kc:var(--u-r)}.col-a{--kc:var(--u-a)}.col-v{--kc:var(--u-v)}.col-z{--kc:var(--u-z)}
-.uno .jv-marco{position:relative}
-.uno-reglas{margin:0;padding:0 0 0 1.1em;max-width:36ch;text-align:left;font-size:.84rem;line-height:1.45;color:var(--v-suave)}
-.uno-reglas li+li{margin-top:3px}
-.arte-uno{background:radial-gradient(circle at 30% 22%,#ffb27a,#c4452f 74%)}
+   navegadores viejos es igual que en batalla.css. Lo que vuela lo mueve uno.js por encima de todo (.uno-vuelo). */
+.uno,.uno-tarjeta{--j-a:#ff8a5c;--j-b:#ffc94d;--j-c:#c4452f;--u-r:#ea3a50;--u-a:#ffc02e;--u-v:#1ea65d;--u-z:#2a7de1;--u-x:#33273c}
+.col-r{--kc:#ea3a50;--kt:#fff}.col-a{--kc:#ffc02e;--kt:#4a2600}.col-v{--kc:#1ea65d;--kt:#fff}.col-z{--kc:#2a7de1;--kt:#fff}
+.arte-uno{background:radial-gradient(circle at 50% 30%,#d9503f,#6d1526 82%)}
+.j-carta.uno-tarjeta .j-icono{overflow:hidden;background:radial-gradient(circle at 50% 30%,#d9503f,#6d1526 82%)}
 
 /* ---------- una carta ---------- */
-.uno-c{position:relative;flex:none;display:grid;place-items:center;width:58px;height:86px;margin:0;padding:0;border-radius:10px;border:3px solid #fff;
-  background:var(--k,var(--u-x));color:#fff;font-family:var(--v-num);font-weight:700;font-size:1rem;line-height:1;letter-spacing:0;
-  box-shadow:0 6px 14px -8px rgba(0,0,0,.6);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-.uno-c.c-r{--k:var(--u-r)}.uno-c.c-a{--k:var(--u-a)}.uno-c.c-v{--k:var(--u-v)}.uno-c.c-z{--k:var(--u-z)}.uno-c.c-x{--k:var(--u-x)}
-/* el sello: 78 % del ancho de la carta (en px, sin aspect-ratio) */
-.uno-sello{display:grid;place-items:center;width:41px;height:41px;border-radius:50%;background:#fff;color:var(--k);font-size:1.55rem;
-  box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.5px rgba(0,0,0,.18);box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3.5px color-mix(in srgb,var(--k) 45%,#fff)}
-.uno-c.c-a .uno-sello{color:#b07a00}
-.uno-sello.subraya{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
-.uno-sello svg{width:64%;height:64%;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
-.uno-sello.rueda{background:var(--u-x);background:conic-gradient(var(--u-r) 0 25%,var(--u-a) 0 50%,var(--u-v) 0 75%,var(--u-z) 0);color:#fff;
-  box-shadow:inset 0 0 0 2px #fff}
-.uno-sello.rueda b{font-size:1.1rem;text-shadow:0 1px 3px rgba(0,0,0,.55)}
-.uno-esq{position:absolute;top:4px;left:5px;font-size:.7rem;line-height:1}
-.uno-esq.abajo{top:auto;left:auto;bottom:4px;right:5px;transform:rotate(180deg)}
-.uno-esq svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-.uno-c.c-a .uno-esq{color:#5a3c00}
-.uno-c.grande{width:78px;height:116px;border-radius:13px;border-width:4px}
-.uno-c.grande .uno-sello{width:55px;height:55px;font-size:2.1rem}
-.uno-c.grande .uno-esq{font-size:.88rem;top:5px;left:6px}
-.uno-c.grande .uno-esq.abajo{top:auto;left:auto;bottom:5px;right:6px}
-.uno-c.chica{width:38px;height:56px;border-radius:7px;border-width:2px}
-.uno-c.chica .uno-sello{width:27px;height:27px;font-size:1rem}
-.uno-c.chica .uno-sello.rueda b{font-size:.75rem}
-.uno-c.chica .uno-esq{display:none}
-.uno-c.mini{width:30px;height:44px;border-radius:5px;border-width:2px}
-/* el dorso: las rayas y el signo de la app */
-.uno-dorso{background:var(--u-x);overflow:hidden}
-.uno-dorso::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:var(--v-rayas);opacity:.85}
-.uno-dorso::after{content:var(--v-signo);position:absolute;top:14%;right:14%;bottom:14%;left:14%;border-radius:999px;background:var(--u-x);color:var(--j-b);
-  display:grid;place-items:center;font-size:1.3rem}
-.uno-dorso.mini::after{top:18%;right:18%;bottom:18%;left:18%;font-size:.7rem}
-.uno-dorso.grande::after{font-size:1.9rem}
+.uno-c{position:relative;flex:none;display:block;box-sizing:border-box;width:1em;height:1.5em;margin:0;padding:0;border:0;border-radius:.135em;background:#fffdf8;color:#fff;
+  font-family:var(--v-num);font-weight:700;font-size:58px;line-height:1;letter-spacing:0;text-align:left;
+  box-shadow:0 0 0 1px rgba(30,10,20,.16),0 .05em .1em -.02em rgba(20,5,15,.45);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.uno-c.grande{font-size:98px}.uno-c.muestra{font-size:74px}.uno-c.chica{font-size:42px}.uno-c.mini{font-size:40px}.uno-c.nota{font-size:25px}.uno-c.icono{font-size:30px}.uno-c.vuela{font-size:1em}
+.uno-c.c-r{--k:#ea3a50;--kd:#b3162f;--t:#fff}.uno-c.c-a{--k:#ffcb3d;--kd:#f59a0c;--t:#4a2600}.uno-c.c-v{--k:#23b066;--kd:#0c7440;--t:#fff}
+.uno-c.c-z{--k:#3b8ff0;--kd:#1453ab;--t:#fff}.uno-c.c-x{--k:#4a3a56;--kd:#1f1627;--t:#fff}
+.uno-cara{position:absolute;z-index:0;top:.055em;right:.055em;bottom:.055em;left:.055em;overflow:hidden;border-radius:.09em;color:var(--t);background:var(--k);background:linear-gradient(155deg,var(--k) 20%,var(--kd))}
+/* la luz que le cae encima */
+.uno-cara::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:.09em;background:linear-gradient(125deg,rgba(255,255,255,.34),rgba(255,255,255,0) 42%);box-shadow:inset 0 0 0 .012em rgba(255,255,255,.35)}
+.uno .uno-c svg,.uno-tarjeta .uno-c svg{display:block;width:100%;height:100%;fill:currentColor;stroke:none;filter:none}
+.uno .uno-c svg.trazo,.uno-tarjeta .uno-c svg.trazo{fill:none;stroke:currentColor;stroke-width:2.9;stroke-linecap:round;stroke-linejoin:round}
+.uno-fondo{position:absolute;left:-.13em;top:.11em;width:1.15em;height:1.15em;transform:rotate(-10deg);opacity:.24;color:#fff}
+.c-a .uno-fondo{opacity:.42}
+.uno-num,.uno-esq{z-index:1}
+.uno-num{position:absolute;left:0;right:0;top:.315em;height:.76em;display:grid;place-items:center;font-size:1em;line-height:.76em}
+.uno-num{text-shadow:0 .035em 0 var(--kd),0 .05em .09em rgba(0,0,0,.28)}
+.c-a .uno-num{text-shadow:0 .03em 0 rgba(255,255,255,.55)}
+.uno-c .uno-num{font-size:.78em;top:.4em;height:1em;line-height:1}
+.uno-c .uno-num.doble{font-size:.58em;top:.66em;letter-spacing:-.03em}
+.uno-num.subraya{text-decoration:underline;text-decoration-thickness:.07em;text-underline-offset:.08em}
+.uno-c .uno-num.dibujo{font-size:1em;left:.185em;right:auto;top:.435em;width:.52em;height:.52em}
+.uno .uno-c .uno-num.dibujo svg,.uno-tarjeta .uno-c .uno-num.dibujo svg{filter:drop-shadow(0 .035em 0 var(--kd))}
+.uno .uno-c.c-a .uno-num.dibujo svg{filter:drop-shadow(0 .03em 0 rgba(255,255,255,.55))}
+.uno-esq{position:absolute;top:.05em;left:.055em;width:.22em;display:flex;flex-direction:column;align-items:center}
+.uno-esq b{display:block;font-size:.25em;line-height:1;font-weight:700;white-space:nowrap}
+.uno-esq b svg{width:.86em;height:.86em;margin:.06em 0}
+.uno-esq>svg{margin-top:.02em;opacity:.9}
+.uno .uno-esq>svg,.uno-tarjeta .uno-esq>svg{width:.135em;height:.135em}
+.uno .uno-esq b svg.trazo{width:.86em;height:.86em;stroke-width:3.4}
+.uno-esq.abajo{top:auto;left:auto;bottom:.05em;right:.055em;transform:rotate(180deg)}
+/* los comodines: la flor de los cuatro elementos */
+.c-x .uno-fondo{left:.085em;top:.335em;width:.72em;height:.72em;transform:rotate(45deg);opacity:1}
+.uno-c .p-r{fill:#ea3a50}.uno-c .p-a{fill:#ffc02e}.uno-c .p-v{fill:#1ea65d}.uno-c .p-z{fill:#2a7de1}
+.uno-c.c-x .uno-num.doble{left:.475em;right:auto;top:1.09em;width:1.16em;height:.94em;font-size:.42em;border-radius:.3em;background:#1f1627;box-shadow:0 0 0 .07em #fff;text-shadow:none;letter-spacing:-.02em}
+.c-x .uno-esq b{font-size:.22em}
+/* en chico solo se lee el número */
+.uno-c.nota .uno-esq,.uno-c.mini .uno-esq,.uno-c.icono .uno-esq{display:none}
+/* el dorso: las rayas y el signo de cada app */
+.uno-dorso .uno-cara{background:#33273c;background:linear-gradient(155deg,#56425f,#241a2c)}
+.uno-panel{position:absolute;top:.06em;right:.06em;bottom:.06em;left:.06em;border-radius:.06em;background:var(--v-rayas);opacity:.92}
+.uno-panel::before{content:"";position:absolute;top:.055em;right:.055em;bottom:.055em;left:.055em;border-radius:.04em;background:#33273c;background:radial-gradient(circle at 50% 50%,#5b4765,#2a1f33 72%)}
+.uno-panel::after{content:var(--v-signo);position:absolute;left:0;right:0;top:50%;height:1em;margin-top:-.5em;font-size:.5em;line-height:1;text-align:center;color:#ffc94d;text-shadow:0 .04em 0 rgba(0,0,0,.4);font-style:normal}
+
+/* un abanico de adorno (retar y la tarjeta de la sala) */
+.uno-muestra{display:flex;justify-content:center;padding:12px 0 30px}
+.uno-muestra .uno-c{margin-left:-.52em;transform-origin:50% 130%;transform:translateY(var(--y)) rotate(var(--g));animation:uno-abre .6s var(--salida) both;animation-delay:var(--d,0ms)}
+.uno-muestra .uno-c:first-child{margin-left:0}
+.uno-tarjeta .uno-muestra{position:absolute;left:0;right:0;top:50%;height:45px;margin-top:-21px;padding:0}
+.uno-tarjeta .uno-muestra .uno-c{animation:none}
+@keyframes uno-abre{from{transform:translateY(.5em) rotate(0deg);opacity:0}}
+.uno-reglas{list-style:none;margin:0;padding:0;width:100%;max-width:350px;display:grid;gap:9px;text-align:left;font-size:.86rem;line-height:1.35;color:var(--v-suave)}
+.uno-reglas li{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:12px}
+.uno-regla{display:flex;justify-content:center}
+.uno-regla .uno-c+.uno-c{margin-left:-7px;transform:rotate(9deg)}
+.uno-regla .uno-c:first-child:not(:last-child){transform:rotate(-7deg)}
+
+/* ---------- la mesa ---------- */
+.uno-escena{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.uno-luz,.uno-vuelo{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;border-radius:26px;pointer-events:none}
+.uno-luz{display:none;z-index:0;background:#33273c}
+.uno-escena>.bn-cuerpo{z-index:1}
+.uno-vuelo{z-index:6}
+.uno-luz i,.uno-luz b{position:absolute;top:0;right:0;bottom:0;left:0;opacity:0;transition:opacity .55s ease}
+.uno-luz .col-r{background:radial-gradient(ellipse 95% 62% at 50% 40%,#c42c44,#86152c 58%,#520a1c)}
+.uno-luz .col-a{background:radial-gradient(ellipse 95% 62% at 50% 40%,#dc981b,#a9680a 58%,#653903)}
+.uno-luz .col-v{background:radial-gradient(ellipse 95% 62% at 50% 40%,#1a8a50,#0c5a37 58%,#053322)}
+.uno-luz .col-z{background:radial-gradient(ellipse 95% 62% at 50% 40%,#2668bd,#154084 58%,#0a214d)}
+.uno-luz .de-mi{background:radial-gradient(ellipse 90% 34% at 50% 103%,rgba(255,232,170,.6),rgba(255,232,170,0))}
+.uno-luz .de-otro{background:radial-gradient(ellipse 80% 26% at 50% -3%,rgba(255,232,170,.5),rgba(255,232,170,0))}
+.uno[data-color=r] .col-r,.uno[data-color=a] .uno-luz .col-a,.uno[data-color=v] .uno-luz .col-v,.uno[data-color=z] .uno-luz .col-z,.uno[data-turno=mi] .de-mi,.uno[data-turno=otro] .de-otro{opacity:1}
+/* el paño y su pespunte */
+.uno-luz::before{content:"";position:absolute;z-index:1;top:0;right:0;bottom:0;left:0;background:radial-gradient(rgba(255,255,255,.07) .8px,transparent 1.2px) 0 0/5px 5px,radial-gradient(rgba(0,0,0,.1) .8px,transparent 1.2px) 2.5px 2.5px/5px 5px}
+.uno-luz::after{content:"";position:absolute;z-index:1;top:7px;right:7px;bottom:7px;left:7px;border-radius:20px;border:1.5px dashed rgba(255,255,255,.2)}
+.uno-onda{position:absolute;z-index:1;width:1100px;height:1100px;border-radius:50%;background:radial-gradient(circle,var(--kc) 30%,var(--kc) 52%,transparent 70%)}
+.uno[data-fase=juego] .uno-luz,.uno[data-fase=fin] .uno-luz{display:block}
+/* lo que se escribe sobre el paño va en claro, en las dos apps y de día o de noche */
+.uno[data-fase=juego] .bn-cuerpo,.uno[data-fase=fin] .bn-cuerpo{background:none;border-color:transparent;box-shadow:none;color:#fff;--v-tinta:#fff;--v-suave:rgba(255,255,255,.86);--j-tx:#fff;--v-linea:rgba(255,255,255,.34);--v-ok:#8ff0b4}
+.uno[data-fase=juego] .bn-cuerpo{gap:6px;padding:10px 8px 10px;overflow-x:hidden}
+.uno[data-fase=juego] .bn-cuerpo>:first-child{margin-top:0}
+.uno[data-fase=juego] .bn-cuerpo>:last-child{margin-bottom:0}
+.uno[data-fase=juego] .bn-cuerpo>.bn-partida+*{margin-top:0}
+.uno[data-fase=juego] .bn-cuerpo .bn-lado,.uno[data-fase=juego] .bn-salir,.uno[data-fase=juego] .bn-otra,.uno[data-fase=juego] .bn-chico,.uno[data-fase=fin] .bn-chico,.uno[data-fase=fin] .bn-secundario{background:rgba(0,0,0,.3);color:#fff;border:1.5px solid rgba(255,255,255,.28);box-shadow:none}
+.uno[data-fase=juego] .bn-salir svg{stroke:#fff}
+.uno[data-fase=juego] .bn-enlace,.uno[data-fase=fin] .bn-enlace{color:#fff}
+.uno[data-fase=juego] .bn-volver{background:rgba(0,0,0,.3);color:#fff;border-color:rgba(255,255,255,.28)}
+.uno[data-fase=juego] .bn-cuerpo>.uno-mesa{margin:auto 0}
 
 /* ---------- el otro ---------- */
-.uno-rival{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:400px}
-.uno-rival .bn-lado{max-width:100%}
-.uno-abanico{display:flex;justify-content:center;flex-wrap:wrap;padding-left:20px;min-height:44px}
-.uno-abanico .uno-c{margin-left:-20px}
-.uno-mas{align-self:center;margin-left:8px;font-family:var(--v-num);font-weight:600;font-size:.82rem;color:var(--v-suave)}
-.uno .uno-pillar{width:auto;min-width:0;color:#fff;background:var(--u-z);background:linear-gradient(135deg,var(--u-z),#7b5cff);
-  box-shadow:inset 0 -4px 0 rgba(0,0,0,.16),0 14px 26px -14px #5b4bdc;animation:uno-late 1s ease-in-out infinite}
+.uno-rival{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;max-width:400px}
+.uno-abanico{display:flex;justify-content:center;height:68px;padding-top:7px}
+.uno-abanico .uno-c{margin-left:-.43em;transform-origin:50% -60%;transform:translateY(var(--y)) rotate(var(--g))}
+.uno-abanico .uno-c:first-child{margin-left:0}
+.uno[data-fase=juego] .uno-rival .bn-lado{position:relative;z-index:1;max-width:100%;margin-top:-13px;text-align:left;flex-direction:row;padding:5px 15px 5px 5px;background:#2b2034;background:rgba(35,24,44,.92)}
+.uno[data-fase=juego] .uno-rival.juega .bn-lado{border-color:#ffe08a;box-shadow:0 0 0 4px rgba(255,224,138,.28)}
+.uno .uno-pillar{width:auto;min-width:0;padding:11px 20px;color:#3a1c00;background:#ffd257;background:linear-gradient(180deg,#ffe48d,#ffc02e);text-shadow:none;box-shadow:inset 0 -4px 0 rgba(120,60,0,.28),0 10px 22px -8px rgba(0,0,0,.6);animation:uno-late 1s ease-in-out infinite}
 
-/* ---------- la mesa: el mazo y la de arriba ---------- */
-.uno-mesa{display:flex;align-items:center;justify-content:center;padding:4px 0}
-.uno .uno-mazo{position:relative;margin:0 28px 0 0;padding:0;border:0;border-radius:13px;background:none;box-shadow:none;cursor:default}
+/* ---------- el mazo y la de arriba ---------- */
+.uno-mesa{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:22px;width:100%;max-width:400px;padding:6px 0 2px}
+.uno .uno-mazo{position:relative;justify-self:end;display:flex;flex-direction:column;align-items:center;gap:13px;margin:0;padding:0;border:0;border-radius:13px;background:none;box-shadow:none;color:#fff;cursor:default}
 .uno .uno-mazo:active{transform:none;box-shadow:none}
-.uno-mazo .uno-c{box-shadow:3px 3px 0 -1px #fff,3px 3px 0 1px rgba(0,0,0,.18),6px 6px 0 -1px #fff,6px 6px 0 1px rgba(0,0,0,.14)}
+.uno .uno-mazo[disabled]{opacity:1;filter:none}
 .uno-mazo:not([disabled]){cursor:pointer}
-.uno-mazo:not([disabled]) .uno-c{outline:3px solid var(--j-b);outline-offset:2px}
-.uno-mazo:not([disabled]):active .uno-c{transform:translateY(2px)}
-.uno .uno-mazo[disabled]{opacity:1}
-.uno-cuenta{position:absolute;right:-10px;bottom:-10px;min-width:28px;height:28px;padding:0 6px;border-radius:14px;display:grid;place-items:center;
-  background:var(--card);color:var(--v-tinta);border:2px solid var(--v-linea);font-family:var(--v-num);font-weight:600;font-size:.8rem}
-.uno-pozo{border-radius:18px;padding:5px;box-shadow:0 0 0 4px var(--kc),0 12px 26px -14px var(--kc);transition:box-shadow var(--t-medio) var(--salida)}
-.uno-pozo .uno-c.llega{animation:uno-cae .45s var(--resorte) both;animation-delay:var(--d,0ms)}
-@keyframes uno-cae{from{transform:translateY(-34px) rotate(-14deg) scale(1.15);opacity:0}}
-.uno-color{margin:-2px 0 0;font-size:.82rem;font-weight:800;color:var(--kc);color:color-mix(in srgb,var(--kc) 78%,var(--v-tinta))}
-.uno-puntos{margin:0;font-family:var(--v-num);font-weight:600;font-size:1.05rem;color:var(--j-tx)}
-
-/* ---------- ¡UNO!, robar y pasar ---------- */
-.uno-acciones{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
-.uno .uno-acciones button.ghost{padding:10px 16px}
-.uno .uno-grito{width:auto;min-width:0;padding:12px 22px;font-size:1.2rem;color:#fff;background:#ff5a4e;background:linear-gradient(135deg,#ff5a4e,#ffb03b);
-  box-shadow:inset 0 -4px 0 rgba(0,0,0,.16),0 14px 26px -14px #ff5a4e;animation:uno-late 1s ease-in-out infinite}
+/* el canto del mazo: se va achicando */
+.uno-mazo .uno-c{transition:transform var(--t-rapido) var(--salida);box-shadow:0 2px 0 #d9d0c4,0 4px 0 #fffdf8,0 12px 16px -4px rgba(0,0,0,.55)}
+.uno-mazo.alto-2 .uno-c{margin-top:-2px;box-shadow:0 2px 0 #d9d0c4,0 4px 0 #fffdf8,0 6px 0 #cfc5b8,0 14px 18px -4px rgba(0,0,0,.55)}
+.uno-mazo.alto-3 .uno-c{margin-top:-4px;box-shadow:0 2px 0 #d9d0c4,0 4px 0 #fffdf8,0 6px 0 #cfc5b8,0 8px 0 #fffdf8,0 17px 20px -4px rgba(0,0,0,.55)}
+.uno-mazo.alto-4 .uno-c{margin-top:-6px;box-shadow:0 2px 0 #d9d0c4,0 4px 0 #fffdf8,0 6px 0 #cfc5b8,0 8px 0 #fffdf8,0 10px 0 #cfc5b8,0 20px 22px -4px rgba(0,0,0,.55)}
+.uno-mazo:not([disabled]):active .uno-c{transform:translateY(3px)}
+.uno-mazo.llama .uno-c{animation:uno-salta 1.3s ease-in-out infinite}
+@keyframes uno-salta{0%,55%,100%{transform:none}70%{transform:translateY(-7px) rotate(-2deg)}82%{transform:translateY(0) rotate(1deg)}90%{transform:translateY(-2px)}}
+.uno .uno-mazo:focus-visible{outline:none}
+.uno .uno-mazo:focus-visible .uno-c{outline:3px solid #fff;outline-offset:3px}
+.uno-placa{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.34);color:#fff;font-family:var(--v-num);font-weight:600;font-size:.82rem;line-height:1.2;white-space:nowrap}
+.uno-mazo:not([disabled]) .uno-placa{background:#fff;color:#33273c}
+.uno-pozo{position:relative;display:flex;flex-direction:column;align-items:center;gap:13px}
+.uno-pozo .uno-c{transform:rotate(var(--g))}
+.uno-pozo .uno-c:not(.arriba){position:absolute;top:0;left:50%;margin-left:-.5em;background:#d8d0cf}
+.uno-pozo .uno-c:not(.arriba) .uno-cara::after{z-index:2;background:rgba(26,14,30,.24)}
+.uno-pozo .arriba{box-shadow:0 0 0 1px rgba(30,10,20,.16),0 12px 20px -6px rgba(0,0,0,.6)}
+.uno-placa.va{position:relative;background:var(--kc);color:var(--kt);box-shadow:0 0 0 2px rgba(255,255,255,.9),0 6px 12px -4px rgba(0,0,0,.5)}
+.uno-placa.va svg{width:15px;height:15px;fill:currentColor}
+.uno-botones{justify-self:start;align-self:center;display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:34px}
+.uno .uno-grito,.uno .uno-pasar{margin:0;color:#fff;font-family:var(--v-num)}
+.uno .uno-grito{display:flex;flex-direction:column;align-items:center;justify-content:center;width:88px;height:88px;padding:0;border:4px solid #fff;border-radius:50%;background:#ff4b3e;background:radial-gradient(circle at 36% 26%,#ff8a5c,#e3222f 68%);
+  box-shadow:0 7px 0 #8e0f1d,0 16px 20px -4px rgba(0,0,0,.55);animation:uno-late 1s ease-in-out infinite}
+/* el botón está siempre en la mesa; se enciende cuando hay que decirlo */
+.uno .uno-grito[disabled]{opacity:1;filter:none;border-color:rgba(255,255,255,.26);background:rgba(0,0,0,.2);color:rgba(255,255,255,.5);box-shadow:inset 0 3px 8px rgba(0,0,0,.3);animation:none}
+.uno-grito[disabled] small{display:none}
+.uno-grito b{font-size:1.28rem;line-height:1;font-weight:700}
+.uno-grito small{margin-top:3px;font-size:.72rem;line-height:1;font-weight:600}
+.uno .uno-grito:active{transform:translateY(5px);box-shadow:0 2px 0 #8e0f1d}
+.uno .uno-pasar{min-height:48px;padding:0 20px;border:2px solid #fff;border-radius:999px;background:rgba(0,0,0,.3);font-weight:600;font-size:1rem;box-shadow:none}
 @keyframes uno-late{50%{transform:scale(1.07)}}
 
-/* ---------- tu mano ---------- */
-.uno-mano{display:flex;flex-wrap:wrap;justify-content:center;width:100%;max-width:430px;min-height:104px;padding:14px 0 4px 24px}
-.uno .uno-mano .uno-c{margin:8px 0 0 -24px;transition:transform var(--t-rapido) var(--salida),filter var(--t-rapido) var(--salida),box-shadow var(--t-rapido) var(--salida)}
-.uno-mano.mi-turno .uno-c[aria-disabled]{filter:saturate(.45) brightness(.86)}
-.uno .uno-mano .uno-c.puede{transform:translateY(-10px);cursor:pointer;box-shadow:0 0 0 3px var(--j-b),0 12px 20px -10px rgba(0,0,0,.6)}
-.uno .uno-mano .uno-c.puede:active{transform:translateY(-14px) scale(1.05)}
-.uno .uno-mano .uno-c:not(.puede):active{transform:none}
-.uno .uno-mano .uno-c.robada{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--j-b),0 12px 20px -10px rgba(0,0,0,.6)}
-.uno-mano .uno-c:focus-visible{outline:3px solid var(--j-c);outline-offset:3px;z-index:2}
-.uno-mano .uno-c.nueva{animation:uno-llega .5s var(--resorte) both;animation-delay:var(--d,0ms)}
-@keyframes uno-llega{from{transform:translateY(-46px) scale(.6);opacity:0}}
+/* ---------- de quién es el turno ---------- */
+.uno-aviso{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;max-width:400px;min-height:66px}
+.uno-turno{font-family:var(--v-num);font-weight:600;font-size:1.06rem;line-height:1.15;color:rgba(255,255,255,.86)}
+.uno-aviso.mio .uno-turno{font-size:1.5rem;font-weight:700;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.uno-turno.pop{animation:uno-brota .6s var(--resorte) both;animation-delay:var(--d,0ms)}
+@keyframes uno-brota{from{transform:scale(.5);opacity:0}}
+.uno .uno-aviso .bn-mensaje{min-height:0;font-family:var(--v-texto);font-size:.9rem;font-weight:600;line-height:1.3;color:rgba(255,255,255,.92);max-width:36ch}
 
-/* ---------- el color de un comodín ---------- */
+/* ---------- tu mano ---------- */
+.uno-mano{width:100%;padding-top:14px}
+.uno-fila{display:flex;justify-content:center}
+.uno-fila+.uno-fila{margin-top:-42px;margin-top:calc(var(--w) * -.8)}
+.uno .uno-mano .uno-c{font-size:var(--w,70px);margin-left:var(--monta,-20px);transform-origin:50% 120%;transform:translateY(var(--y)) rotate(var(--g));transition:transform var(--t-rapido) var(--salida)}
+.uno .uno-mano .uno-c:first-child{margin-left:0}
+/* las que no sirven, en sombra (sin filter: en un teléfono lento se nota) */
+.uno .uno-mano.mi-turno .uno-c[aria-disabled]{background:#a59ca6}
+.uno-mano.mi-turno .uno-c[aria-disabled] .uno-cara::after{z-index:2;background:rgba(26,14,30,.5)}
+.uno .uno-mano .uno-c.puede{transform:translateY(calc(var(--y) - .17em)) rotate(var(--g));cursor:pointer;box-shadow:0 0 0 .035em #ffe08a,0 .14em .2em -.04em rgba(0,0,0,.6)}
+.uno .uno-mano .uno-c.puede:active{transform:translateY(calc(var(--y) - .26em)) rotate(var(--g)) scale(1.05)}
+.uno .uno-mano .uno-c.robada{box-shadow:0 0 0 .035em #fff,0 0 0 .085em #ffb000,0 .14em .2em -.04em rgba(0,0,0,.6)}
+.uno .uno-mano .uno-c:focus-visible{outline:3px solid #fff;outline-offset:3px;z-index:2}
+@media (hover:hover){.uno .uno-mano .uno-c.puede:hover{transform:translateY(calc(var(--y) - .3em)) rotate(var(--g))}}
+
+/* ---------- lo que vuela ---------- */
+.uno-volando{position:absolute;width:1em;height:1.5em;perspective:900px;will-change:transform;transform:translate(-50%,-50%)}
+.uno-doble{position:absolute;top:0;right:0;bottom:0;left:0;transform-style:preserve-3d}
+.uno-volando .uno-c{position:absolute;top:0;left:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;box-shadow:0 0 0 1px rgba(30,10,20,.16),0 .16em .3em -.06em rgba(0,0,0,.6)}
+.uno-volando .detras{transform:rotateY(180deg)}
+/* la de verdad espera escondida a que llegue la que vuela (--t) */
+.uno .uno-c.en-camino{animation:uno-llego 1ms linear both;animation-delay:var(--t)}
+@keyframes uno-llego{from{opacity:0}to{opacity:1}}
+.uno-estallido{position:absolute;left:50%;top:41%;width:270px;height:270px;display:grid;place-items:center;transform:translate(-50%,-50%)}
+.uno-estallido svg{position:absolute;top:0;left:0;width:100%;height:100%;fill:var(--kc);stroke:#fff;stroke-width:3.5;stroke-linejoin:round;filter:drop-shadow(0 12px 14px rgba(0,0,0,.45))}
+.uno-estallido b{position:relative;font-family:var(--v-num);font-weight:700;font-size:3.5rem;line-height:1;color:var(--kt);letter-spacing:-.01em;white-space:nowrap}
+.uno-estallido.chico{width:180px;height:180px}
+.uno-estallido.chico b{font-size:1.35rem}
+.uno-estallido.largo b{font-size:2.2rem}
+.uno-jugando #toast{top:calc(8px + env(safe-area-inset-top));bottom:auto}
+
+/* ---------- el color de un comodín: la misma flor de la carta ---------- */
 .uno-capa:empty{display:none}
-.uno-elegir{position:absolute;top:0;right:0;bottom:0;left:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;
-  border-radius:26px;background:var(--v-capa);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);text-align:center;
-  animation:uno-aparece var(--t-medio) var(--salida)}
-@keyframes uno-aparece{from{opacity:0;transform:translateY(8px)}}
-.uno-colores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:86%;max-width:300px}
-.uno .uno-colores button{min-height:86px;margin:0;border:0;border-radius:20px;background:var(--kc);color:#fff;font-family:var(--v-num);font-weight:600;font-size:1.1rem;
-  box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),0 12px 22px -14px var(--kc)}
-.uno .uno-colores button.col-a{color:#4a3100}
-.uno .uno-colores button.sugerido{outline:3px solid var(--v-tinta);outline-offset:3px}
+.uno-elegir{position:absolute;top:0;right:0;bottom:0;left:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;border-radius:26px;
+  background:rgba(28,18,36,.9);text-align:center;color:#fff;--j-tx:#fff;--v-tinta:#fff;animation:uno-aparece var(--t-medio) var(--salida)}
+@keyframes uno-aparece{from{opacity:0}}
+.uno .uno-elegir .bn-enlace{color:#fff}
+.uno-colores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:292px;animation:uno-florece .42s var(--resorte)}
+@keyframes uno-florece{from{transform:scale(.4) rotate(-50deg);opacity:0}}
+.uno .uno-colores button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:136px;margin:0;padding:10px;border:0;border-radius:56px;background:var(--kc);color:var(--kt);font-family:var(--v-num);box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)}
+.uno .uno-colores button:nth-child(1){border-bottom-right-radius:14px}.uno .uno-colores button:nth-child(2){border-bottom-left-radius:14px}
+.uno .uno-colores button:nth-child(3){border-top-right-radius:14px}.uno .uno-colores button:nth-child(4){border-top-left-radius:14px}
+.uno-colores svg{width:44px;height:44px;fill:currentColor}
+.uno-colores b{font-size:1.16rem;font-weight:700;line-height:1.1}
+.uno-colores small{font-size:.78rem;font-weight:600;line-height:1.1}
+.uno .uno-colores button:active{transform:scale(.95)}
+.uno .uno-colores button.sugerido{box-shadow:inset 0 -6px 0 rgba(0,0,0,.2),0 0 0 4px #fff}
+.uno .uno-colores button:focus-visible{outline:3px solid #fff;outline-offset:6px}
 
 /* ---------- el final ---------- */
-.uno-resto{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-width:360px}
+.uno-puntos{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:176px;height:176px;margin:-8px 0 -4px;font-family:var(--v-num);font-weight:600;font-size:.86rem;line-height:1.15;color:#4a2600;text-align:center}
+.uno-puntos svg{position:absolute;top:0;left:0;width:100%;height:100%;fill:#ffd257;stroke:#fff;stroke-width:3;stroke-linejoin:round;filter:drop-shadow(0 8px 10px rgba(0,0,0,.4));animation:uno-florece .5s var(--resorte) both}
+.uno-puntos b{position:relative;font-size:2.5rem;font-weight:700;line-height:1;letter-spacing:-.02em}
+.uno-puntos span{position:relative;max-width:110px;margin-top:2px}
+.uno-puntos:not(.gane) svg{fill:#e9dfee}
+.uno-puntos:not(.gane){color:#33273c}
+.uno-resto{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:360px}
+
+/* teléfonos bajos: todo un poco más chico para que la mano quede a la vista */
+.uno[data-alto=medio] .uno-mesa .uno-c.grande{font-size:76px}
+.uno[data-alto=bajo] .uno-mesa .uno-c.grande{font-size:64px}
+.uno[data-alto=bajo] .uno-abanico{height:42px}
+.uno[data-alto=bajo] .uno-abanico .uno-c{font-size:28px}
+.uno[data-alto=bajo] .uno-mesa{gap:10px;padding:0}
+.uno[data-alto=bajo] .uno-placa{padding:3px 8px;font-size:.74rem}
+.uno[data-alto=bajo] .uno-mazo,.uno[data-alto=bajo] .uno-pozo{gap:9px}
+.uno[data-alto=bajo] .uno-mano{padding-top:10px}
+.uno[data-alto=bajo] .uno-grito{width:72px;height:72px}
+.uno[data-alto=bajo] .uno-grito b{font-size:1.05rem}
+.uno[data-alto=bajo] .uno-aviso{min-height:58px}
+.uno[data-alto=bajo] .uno-aviso.mio .uno-turno{font-size:1.2rem}
 
 @media (prefers-reduced-motion:reduce){
   .uno *,.uno-tarjeta,.uno-tarjeta *{animation:none!important;transition:none!important}

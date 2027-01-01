@@ -4,6 +4,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { atender } from "../functions/monopolio/mesa.js";
+import { avisosDe } from "../functions/monopolio/avisos.js";
 import "../functions/monopolio/motor.js";
 const M = globalThis.MonopolioMotor;
 const leer = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
@@ -22,7 +23,7 @@ async function como(quien, sql, params = []) {
 async function falla(quien, sql, params) { try { await como(quien, sql, params); return false; } catch (e) { return e.message; } }
 
 await db.exec(leer("./stub.sql"));
-await db.exec(`create role service_role nologin bypassrls; grant usage on schema public, auth to service_role; grant all on all tables in schema public to service_role;
+await db.exec(`grant usage on schema public, auth to service_role; grant all on all tables in schema public to service_role;
   alter default privileges in schema public grant all on tables to service_role; create schema privado;
   create table privado.llamadas (n serial, funcion text, cuerpo jsonb);
   create function privado.llamar(funcion text, cuerpo jsonb) returns void language sql security definer as $$ insert into privado.llamadas (funcion, cuerpo) values (funcion, cuerpo) $$;`);
@@ -44,7 +45,9 @@ async function rpc(nombre, args) {
 }
 function semilla(n) { let s = n >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 let azar = semilla(11), ahora = Date.now();
-const pide = (quien, datos) => atender({ M, rpc, quien: uid(quien), datos, azar, ahora });
+let pushes = []; // lo que le llegaría al teléfono a cada persona por la última jugada
+const NOMBRES = { [uid("fer")]: "Fernando", [uid("eli")]: "Eli", [uid("mari")]: "Maritza", [uid("mar")]: "Martina" };
+const pide = (quien, datos) => { pushes = []; return atender({ M, rpc, quien: uid(quien), datos, azar, ahora, avisar: (armar) => { pushes = armar(NOMBRES); } }); };
 const juega = (quien, id, jugada) => pide(quien, { accion: "jugar", id, jugada });
 const avisos = async () => (await db.query("select cuerpo from privado.llamadas order by n")).rows.map((r) => r.cuerpo);
 const abiertas = async (quien) => (await como(quien, "select id from public.monopolios where estado in ('espera', 'jugando')")).rows.length;
@@ -175,6 +178,50 @@ ok(r.mesa.estado === "jugando" && r.mesa.jugadores.length === 2 && !r.mesa.jugad
   // si la pareja no puede, no se avisa que «ya se sentó»
   const antes = (await avisos()).length; x = await pide("fer", { accion: "crear", invitados: [uid("mar")], ficha: "llama", compus: 1 }); await juega("mar", x.mesa.id, { t: "novoy" });
   ok((await avisos()).slice(antes).map((y) => y.type).join() === "INSERT", "si dice «no puedo», no llega el aviso de que se sentó");
+}
+// ---------- las notificaciones ----------
+{
+  await db.query("update public.monopolios set estado = 'cancelada' where estado in ('espera', 'jugando')");
+  const para = () => pushes.map((p) => Object.keys(ID).find((k) => uid(k) === p.para)).sort().join();
+  const con = (quien, id, jugada, mirando) => pide(quien, { accion: "jugar", id, jugada, mirando: mirando && mirando.map(uid) });
+  let x = await pide("fer", { accion: "crear", invitados: [uid("eli"), uid("mari")], ficha: "llama", apuesta: "un helado" }); const id = x.mesa.id;
+  ok(para() === "eli,mari" && /^🎩 Fernando te invita/.test(pushes[0].title) && /un helado/.test(pushes[0].body), "invitar a la familia les avisa, con el nombre y la apuesta");
+  await pide("eli", { accion: "crear", invitados: [uid("fer"), uid("mari")] }); ok(!pushes.length, "si la mesa ya estaba, no se avisa de nuevo");
+  await con("eli", id, { t: "sentarse", ficha: "cuy" }, []); ok(!pushes.length, "mientras se sientan, nada");
+  let m = (await con("mari", id, { t: "sentarse", ficha: "tortuga" }, [])).mesa, antes = m;
+  const k = (i) => Object.keys(ID).find((q) => uid(q) === m.partida.js[i].id);
+  ok(para() === (k(m.partida.turno) === "mari" ? "" : k(m.partida.turno)) && pushes.every((p) => /Te toca/.test(p.title)), "al empezar, se le avisa a quien parte");
+  // una partida entera jugada por las tres, sin nadie mirando: cada vez que hay que esperar a alguien, le llega uno
+  let jugadas = 0, turnos = 0, mal = [], tipos = new Set(), callados = 0;
+  for (; jugadas < 700 && m.estado === "jugando"; jugadas++) {
+    const S = M.juntar(m.partida, (await rpc("monopolio_leer", { p_id: id, p_quien: uid("fer") })).mazos), i = M.esperan(S)[0], copia = JSON.parse(JSON.stringify(S));
+    copia.js[i].bot = true; const d = M.pensar(copia, azar), q = k(i);
+    const mirando = jugadas % 3 ? [] : ["fer", "eli", "mari"];
+    antes = m; let y = await con(q, id, d && d.i === i ? d.a : { t: "pasar" }, mirando);
+    if (y.error && d && d.b) y = await con(q, id, d.b, mirando);
+    if (y.error) { mal.push([S.fase, y.error, d]); break; }
+    m = y.mesa; pushes.forEach((p) => tipos.add(p.title.split(" ")[0]));
+    if (mirando.length) { if (pushes.length) mal.push("avisó a quien miraba"); callados++; continue; }
+    if (pushes.some((p) => p.para === uid(q))) mal.push("se avisó a quien jugó");
+    if (new Set(pushes.map((p) => p.para)).size !== pushes.length) mal.push("dos a la misma persona");
+    if (m.estado === "jugando" && m.partida.fase === "tirar" && m.partida.turno !== antes.partida.turno) { turnos++; if (para() !== k(m.partida.turno) && m.partida.js[m.partida.turno].id !== uid(q)) mal.push(["turno sin aviso", para(), k(m.partida.turno)]); }
+    if (pushes.some((p) => /undefined|null|NaN|Alguien/.test(p.title + p.body))) mal.push(pushes);
+  }
+  ok(!mal.length && turnos > 60, `en ${jugadas} jugadas (${turnos} cambios de turno, ${callados} con todos mirando) a cada quien le llega lo suyo: ${[...tipos].join(" ")}`); if (mal.length) console.log(JSON.stringify(mal.slice(0, 3)));
+  // casos a mano
+  const fila = (P, mas) => Object.assign({ estado: "jugando", jugadores: P.js.map((j) => j.id), esperan: M.esperan(P).map((i) => P.js[i].id), partida: P }, mas), base = () => { const P = JSON.parse(JSON.stringify(antes.partida)); Object.assign(P, { fase: "tirar", turno: 0, cola: [], sub: null, tratos: [] }); P.js.forEach((j) => { j.vivo = true; }); return P; };
+  const ve = (A, B, quien, mirando, mas) => avisosDe({ M, antes: fila(A, mas), mesa: fila(B, mas), quien, mirando, nombres: NOMBRES });
+  const A = base(), B = base(), yo = A.js[0].id, otro = A.js[1].id, ter = A.js[2].id;
+  B.turno = 1; ok(ve(A, B, yo, undefined).length === 0, "una app vieja, que no dice quién mira, no le avisa a nadie"); ok(ve(A, B, yo, []).map((p) => p.para).join() === otro && ve(A, B, yo, [otro]).length === 0, "el turno, solo si no está mirando");
+  B.fase = "subasta"; B.sub = { c: 39, j: -1, m: 0, fuera: [] }; let l = ve(A, B, yo, [ter]); ok(l.length === 1 && l[0].para === otro && /Subasta/.test(l[0].title) && /Muelle/.test(l[0].body), `la subasta: «${l[0].body}»`);
+  const C = JSON.parse(JSON.stringify(B)); C.sub.j = 1; C.sub.m = 80; l = ve(B, C, otro, []); ok(l.length === 0, "las ofertas que siguen no repiten el aviso a quien ya lo tiene");
+  const D = JSON.parse(JSON.stringify(C)); D.sub.j = 2; D.sub.m = 90; l = ve(C, D, ter, []); ok(l.length === 1 && l[0].para === otro && /van \$90/.test(l[0].body), "pero a quien le ganaron la oferta, sí");
+  const X = base(); X.fase = "deuda"; X.cola = [{ de: 2, a: 0, m: 240 }]; l = ve(base(), X, yo, []); ok(l.length === 1 && l[0].para === ter && /\$240/.test(l[0].title), `una deuda: «${l[0].title}»`);
+  const Y = base(); Y.tratos = [{ id: 7, de: 0, para: 1, da: {}, pide: {} }]; l = ve(base(), Y, yo, []); ok(l.length === 1 && l[0].para === otro && l[0].title === `🤝 ${NOMBRES[yo]} te ofrece un trato` && ve(Y, Y, yo, []).length === 0, `un trato, una sola vez: «${l[0].title}»`);
+  const Z = base(); Z.ganador = 2; l = avisosDe({ M, antes: fila(base()), mesa: fila(Z, { estado: "terminada" }), quien: yo, mirando: [], nombres: NOMBRES }); ok(l.length === 2 && l.find((p) => p.para === ter).body === "¡Ganaste! 🏆" && l.find((p) => p.para === otro).body === `Ganó ${NOMBRES[ter]}`, "al terminar, se entera todo el mundo");
+  ok(avisosDe({ M, antes: fila(base(), { estado: "espera" }), mesa: fila(B, { pareja_id: 1 }), quien: yo, mirando: [], nombres: NOMBRES }).length === 0, "la mesa de los dos al empezar la avisa la base: no llegan dos");
+  await db.query("update public.monopolios set estado = 'cancelada' where estado in ('espera', 'jugando')");
+  await pide("fer", { accion: "crear", invitados: [uid("mar")], ficha: "llama" }); ok(!pushes.length, "y la invitación de los dos, también");
 }
 ok((await db.query("select count(*)::int n from pg_publication_tables where tablename in ('monopolios', 'monopolio_mazos')")).rows[0].n === 1, "en el tiempo real va la mesa, y los mazos no");
 console.log(fallas ? `\n${fallas} con problemas` : "\nTodo bien ✓");

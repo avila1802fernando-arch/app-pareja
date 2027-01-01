@@ -487,7 +487,7 @@
       return l;
     });
     enVivo = new Promise((fin) => {
-      const archivos = ["vivo-canal", "vivo-salir"];
+      const archivos = ["vivo-canal", "vivo-salir", "vivo-voz"];
       EN_VIVO.forEach((g) => archivos.push(`${g.id}-motor`, ...(g.mas || []), g.id));
       archivos.forEach((j, i) => {
         const s = document.createElement("script");
@@ -509,7 +509,7 @@
       if (conectadoComo === y.id) { window[g.global].rivales(rivalesEnVivo()); return; }
       window[g.global].iniciar({
         app: "recreo", sb: X.prueba ? null : X.sb, prueba: !!X.prueba, yo: { id: y.id, nombre: y.nombre, avatar: y.avatar, color: y.color },
-        rivales: rivalesEnVivo(), enlace: location.origin, toast, vibrar,
+        rivales: rivalesEnVivo(), enlace: location.origin, toast, vibrar, avisos: X.avisos,
         lluvia: (e, n) => { if (X && X.lluvia) X.lluvia(e, n); },
         alCambiar: pintarEnVivo,
       });

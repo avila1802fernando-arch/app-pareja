@@ -291,7 +291,7 @@
     if (!S || !S.familia) return;
     const ul = S.familiaLista;
     ul.innerHTML = "";
-    const filas = JUEGOS.flatMap((j) => familia.filter((f) => f.juego === j.id).sort((a, b) => b.mejor - a.mejor).map((f) => ({ j, f })));
+    const filas = JUEGOS.flatMap((j) => familia.filter((f) => f.juego === j.id).sort((a, b) => b.mejor - a.mejor).slice(0, 3).map((f) => ({ j, f }))); // (los 3 mejores de cada juego)
     S.familia.hidden = !filas.length;
     filas.forEach(({ j, f }) => {
       const r = recordsDe(j.id), deLosDos = Math.max(r.mio == null ? -1 : r.mio, r.suyo == null ? -1 : r.suyo);
@@ -800,7 +800,7 @@
       return l;
     });
     enVivo = new Promise((fin) => {
-      const archivos = ["vivo-canal", "vivo-salir", "vivo-pareja"].concat(...EN_VIVO.map((g) => [`${g.id}-motor`].concat(g.mas || [], g.id)));
+      const archivos = ["vivo-canal", "vivo-salir", "vivo-voz", "vivo-pareja"].concat(...EN_VIVO.map((g) => [`${g.id}-motor`].concat(g.mas || [], g.id)));
       archivos.forEach((j, i) => {
         const s = document.createElement("script");
         s.src = `/juegos/${j}.js`; s.async = false;
@@ -824,7 +824,7 @@
       if (!listo(g)) return;
       window[g.global].iniciar({
         app: "nosotros", sb: prueba ? null : X.sb, prueba, yo: { id: y.id, nombre: y.nombre, av: "mio" }, rivales: rivalesEnVivo(g),
-        enlace: RECREO, toast, vibrar,
+        enlace: RECREO, toast, vibrar, avisos: X.avisos,
         lluvia: (e, n) => { if (X && X.lluvia) X.lluvia(e, n); },
         renderAvatares: () => { if (X && X.renderAvatares) X.renderAvatares(); },
         alCambiar: pintarEnVivo,

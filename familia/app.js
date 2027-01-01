@@ -1,7 +1,7 @@
 /* Recreo · juegos en familia — la app
-   Arranque, entrada (tocar tu nombre y poner tu contraseña), personaje, pestañas, «Yo» y el modo prueba.
+   Arranque, entrada (crearse la cuenta, o entrar con ella), personaje, pestañas, «Yo» y el modo prueba.
    Los datos van por datos.js (RecreoDatos), los juegos por juegos/sala.js (RecreoJuegos) y el ranking por ranking.js.
-   Modo prueba: #prueba (se entra por la pantalla de nombres), #prueba=maritza (directo como ella),
+   Modo prueba: #prueba (se entra por la portada), #prueba=maritza (directo como ella),
    #prueba=eli-nuevo (para ver «Elige tu personaje»). En modo prueba no se crea el cliente de Supabase. */
 (function () {
   "use strict";
@@ -146,16 +146,41 @@
   const esDeLaFamilia = () => PRUEBA ? !YA_TIENEN.includes(pruebaQuien || clave.usuario || "") : !!(user && /@familia\.invalid$/.test(user.email || ""));
 
   // ---------- ¿quién va a jugar? ----------
-  function tarjetaPersona(p) {
+  function tarjetaPersona(p, conocida) {
     const b = document.createElement("button");
     b.type = "button"; b.className = `quien tarjeta c-${p.color}`;
     b.innerHTML = '<span class="av g" aria-hidden="true"></span><span><strong></strong><small>Toca para entrar</small></span><svg class="ico" aria-hidden="true"><use href="#i-flecha"/></svg>';
     b.querySelector(".av").textContent = p.avatar;
     b.querySelector("strong").textContent = p.nombre;
-    b.addEventListener("click", () => elegirPersona(p, b));
+    b.addEventListener("click", () => { if (conocida) { abrirClave(p); ponerModo("entrar"); } else elegirPersona(p, b); });
     return b;
   }
-  (C.FAMILIA || []).forEach((p) => $("personas").append(tarjetaPersona(p)));
+  // Quienes ya entraron en este teléfono salen primero: tocan su nombre y solo ponen la contraseña
+  const CONOCIDOS = "recreo-conocidos", USUARIO = /^[a-z0-9._-]{3,24}$/;
+  function conocidos() {
+    try { const l = JSON.parse(leer(CONOCIDOS) || "[]"); return Array.isArray(l) ? l.filter((p) => p && USUARIO.test(p.usuario || "")) : []; } catch (e) { return []; }
+  }
+  function recordarme() {
+    if (PRUEBA || !user) return;
+    const yo = window.recreo.yo, usuario = (user.email || "").split("@")[0];
+    anotar(CONOCIDOS, JSON.stringify([{ usuario, nombre: yo.nombre, avatar: yo.avatar, color: yo.color }].concat(conocidos().filter((p) => p.usuario !== usuario)).slice(0, 4)));
+  }
+  function pintarEntrada() {
+    const ya = conocidos(), familia = (C.FAMILIA || []).filter((p) => !ya.some((x) => x.usuario === p.usuario));
+    $("conocidos").innerHTML = $("personas").innerHTML = "";
+    ya.forEach((p) => $("conocidos").append(tarjetaPersona(p, true)));
+    familia.forEach((p) => $("personas").append(tarjetaPersona(p)));
+    $("conocidos-caja").hidden = !ya.length;
+    $("btn-familia").hidden = !familia.length;
+    $("btn-crear-cuenta").textContent = ya.length ? "Crear otra cuenta" : "Crear mi cuenta";
+  }
+  pintarEntrada();
+  $("btn-familia").addEventListener("click", () => {
+    const abrir = $("personas").hidden;
+    $("personas").hidden = !abrir; $("btn-familia").setAttribute("aria-expanded", String(abrir));
+    if (abrir) $("personas").scrollIntoView({ block: "nearest", behavior: pocoMovimiento() ? "auto" : "smooth" });
+  });
+  $("btn-crear-cuenta").addEventListener("click", () => { abrirClave(null); ponerModo("crear"); });
   $("btn-otra-cuenta").addEventListener("click", otraCuenta);
 
   // ---------- contraseña ----------
@@ -168,12 +193,14 @@
     $("clave2-caja").hidden = !crear;
     $("clave").autocomplete = crear ? "new-password" : "current-password";
     $("btn-clave").textContent = crear ? "Crear y entrar" : "Entrar";
-    $("clave-titulo").textContent = clave.otra ? "Entra con tu usuario" : crear || elegir ? `Hola, ${clave.nombre} 👋` : `¡Qué bueno verte, ${clave.nombre}!`;
-    $("clave-texto").textContent = clave.otra ? "El mismo usuario y contraseña de siempre."
+    $("clave-titulo").textContent = clave.otra ? (crear ? "Crea tu cuenta" : "Entra con tu usuario") : crear || elegir ? `Hola, ${clave.nombre} 👋` : `¡Qué bueno verte, ${clave.nombre}!`;
+    $("clave-texto").textContent = clave.otra ? (crear ? "Inventa un usuario y una contraseña, y anótalos. En el paso siguiente eliges tu nombre y tu personaje, que es lo que ven las demás personas, junto con tus puntajes." : "El usuario y la contraseña que elegiste al crear tu cuenta.")
       : crear ? "Elige una contraseña (mínimo 8 letras o números). Anótala: te la pedimos una sola vez en este teléfono."
       : elegir ? "¿Es tu primera vez en el Recreo?" : "Escribe tu contraseña.";
     $("clave-olvido").hidden = crear || elegir;
-    $("clave-error").textContent = "";
+    $("clave-error").textContent = $("clave-usuario-nota").textContent = "";
+    $("clave-otro-modo").hidden = !clave.otra;
+    $("clave-otro-modo").textContent = crear ? "Ya tengo cuenta" : "Todavía no tengo cuenta";
     if (!elegir) setTimeout(() => (clave.otra ? $("clave-usuario") : $("clave")).focus({ preventScroll: true }), 50);
   }
   function abrirClave(p) {
@@ -183,7 +210,7 @@
     $("clave-usuario-caja").hidden = !!p;
     $("clave-usuario-oculto").hidden = !p;
     $("clave-usuario-oculto").value = clave.usuario;
-    $("clave").value = $("clave2").value = "";
+    $("clave").value = $("clave2").value = $("clave-usuario").value = "";
     mostrar("clave");
   }
   // ¿Ya tiene cuenta? Lo pregunta la función familia-cuenta, así Maritza no tiene que saberlo
@@ -203,6 +230,26 @@
     ponerModo(existe == null ? "elegir" : existe ? "entrar" : "crear");
   }
   function otraCuenta() { abrirClave(null); ponerModo("entrar"); }
+  $("clave-otro-modo").addEventListener("click", () => ponerModo(clave.modo === "crear" ? "entrar" : "crear"));
+  // «María José» → mariajose: se arregla solo, en vez de retar a quien lo escribe con espacios o tildes
+  const comoUsuario = (t) => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9._-]/g, "").slice(0, 24);
+  $("clave-usuario").addEventListener("input", () => {
+    const t = $("clave-usuario").value, u = comoUsuario(t);
+    $("clave-usuario-nota").textContent = u && u !== t ? `Tu usuario: ${u}` : "";
+  });
+  // Al crear la cuenta, al salir del campo se dice si ese usuario está libre
+  $("clave-usuario").addEventListener("change", async () => {
+    const u = ($("clave-usuario").value = comoUsuario($("clave-usuario").value)), nota = $("clave-usuario-nota");
+    nota.textContent = "";
+    if (clave.modo !== "crear" || !u) return;
+    if (!USUARIO.test(u)) { nota.textContent = "Lleva al menos 3 letras o números."; return; }
+    let existe = null;
+    if (PRUEBA) existe = pruebaOcupado(u);
+    else try { const { data } = await sb.functions.invoke("familia-cuenta", { body: { accion: "estado", usuario: u } }); if (data) existe = data.existe; } catch (e) {}
+    if (clave.modo !== "crear" || $("clave-usuario").value !== u) return;
+    nota.textContent = existe === true ? `«${u}» ya está ocupado: prueba con otro.` : existe === false ? `«${u}» está libre ✓` : "";
+  });
+  const pruebaOcupado = (u) => YA_TIENEN.concat((C.FAMILIA || []).map((p) => p.usuario)).includes(u);
   $("clave-volver").addEventListener("click", () => mostrar("entrada"));
   document.querySelectorAll("#clave-elegir [data-modo]").forEach((b) => b.addEventListener("click", () => ponerModo(b.dataset.modo)));
 
@@ -228,24 +275,28 @@
   $("f-clave").addEventListener("submit", async (e) => {
     e.preventDefault();
     const err = $("clave-error"), btn = $("btn-clave");
-    const usuario = clave.otra ? $("clave-usuario").value.trim().toLowerCase() : clave.usuario;
+    const usuario = clave.otra ? comoUsuario($("clave-usuario").value) : clave.usuario;
     const pass = $("clave").value;
-    if (!/^[a-z0-9._-]{3,24}$/.test(usuario)) { err.textContent = "Escribe tu usuario, en minúsculas y sin espacios."; return; }
+    if (!USUARIO.test(usuario)) { err.textContent = clave.modo === "crear" ? "Inventa un usuario de al menos 3 letras o números." : "Escribe tu usuario."; return; }
     if (pass.length < 8) { err.textContent = "La contraseña tiene al menos 8 letras o números."; return; }
     if (clave.modo === "crear" && pass !== $("clave2").value) { err.textContent = "Las dos contraseñas no son iguales."; return; }
     err.textContent = ""; btn.disabled = true;
-    if (PRUEBA) { btn.disabled = false; entrarComoPrueba(usuario, clave.modo === "crear"); return; }
+    if (PRUEBA) {
+      btn.disabled = false;
+      if (clave.otra && clave.modo === "crear" && pruebaOcupado(usuario)) { err.textContent = "Ese usuario ya está ocupado. Prueba con otro."; return; }
+      entrarComoPrueba(usuario, clave.modo === "crear"); return;
+    }
     if (clave.modo === "crear") {
       btn.textContent = "Creando tu cuenta…";
       const { data, error } = await sb.functions.invoke("familia-cuenta", { body: { accion: "crear", usuario, clave: pass } });
-      if (error || !data || !data.ok) { err.textContent = await errorDeFuncion(error, data); btn.disabled = false; ponerModo("crear"); return; }
+      if (error || !data || !data.ok) { btn.disabled = false; btn.textContent = "Crear y entrar"; err.textContent = await errorDeFuncion(error, data); return; }
     }
     btn.textContent = "Entrando…";
     const { error } = await sb.auth.signInWithPassword({ email: correoDe(usuario), password: pass });
     btn.disabled = false; btn.textContent = clave.modo === "crear" ? "Crear y entrar" : "Entrar";
     // solo un 400 de Supabase es "contraseña incorrecta"; lo demás (sin red, demasiados intentos) no
     const malos = error && (error.status === 400 || /invalid login credentials/i.test(error.message || ""));
-    if (error) err.textContent = malos ? "Esa no es la contraseña. Prueba otra vez." : SIN_CONEXION;
+    if (error) err.textContent = malos ? (clave.otra ? "El usuario o la contraseña no son correctos." : "Esa no es la contraseña. Prueba otra vez.") : SIN_CONEXION;
   });
 
   // ---------- entrar ----------
@@ -254,7 +305,7 @@
     if (!sb) return;
     sb.auth.onAuthStateChange((ev, session) => {
       user = session ? session.user : null;
-      if (!user) { cargadoPara = null; mostrar("entrada"); return; }
+      if (!user) { cargadoPara = null; pintarEntrada(); mostrar("entrada"); return; }
       if (cargadoPara === user.id) return;
       cargadoPara = user.id;
       cargarSesion();
@@ -263,7 +314,7 @@
   async function cargarSesion() {
     let fila;
     try { fila = await D.entrar({ sb, user }); } catch (e) { aviso(SIN_CONEXION, e); return; }
-    if (!fila) { aviso("Esta cuenta no es del Recreo. Cierra sesión y entra tocando tu nombre."); return; }
+    if (!fila) { aviso("Esta cuenta no puede entrar al Recreo. Cierra sesión y entra con otra."); return; }
     try {
       prepararCompartido();
       await D.iniciar();
@@ -283,11 +334,57 @@
   $("aviso-reintentar").addEventListener("click", () => (user ? cargarSesion() : location.reload()));
   $("aviso-salir").addEventListener("click", cerrarSesion);
 
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const instalada = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+  // ---------- notificaciones: «¡Te toca!» ----------
+  // estado(): "si" (activadas), "pedir" (se pueden activar), "instalar" (iPhone: primero hay que ponerla en la pantalla
+  // de inicio), "bloqueadas" o "no" (este navegador no puede). pedir() tiene que llamarse desde un toque.
+  const avisos = (() => {
+    const puede = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const clavePush = () => { const t = C.VAPID_PUBLIC_KEY, r = atob((t + "=".repeat((4 - (t.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+    const sub = async () => { const r = puede() ? await navigator.serviceWorker.getRegistration() : null; return r && r.pushManager ? r.pushManager.getSubscription() : null; };
+    async function guardar(s) { const j = s.toJSON(), { error } = await sb.rpc("guardar_push_familia", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }); return !error; }
+    let prueba = "pedir";
+    return {
+      async estado() {
+        if (PRUEBA) return prueba;
+        if (!puede()) return isIOS && !instalada ? "instalar" : "no";
+        if (Notification.permission === "denied") return "bloqueadas";
+        try { return Notification.permission === "granted" && (await sub()) ? "si" : "pedir"; } catch (e) { return "no"; }
+      },
+      async pedir() {
+        if (PRUEBA) { prueba = "si"; return "si"; }
+        if (!puede()) return isIOS && !instalada ? "instalar" : "no";
+        const permiso = await Notification.requestPermission();
+        if (permiso !== "granted") return permiso === "denied" ? "bloqueadas" : "pedir";
+        const r = await navigator.serviceWorker.ready, s = (await r.pushManager.getSubscription()) || (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: clavePush() }));
+        return (await guardar(s)) ? "si" : "pedir";
+      },
+      // Al entrar: el teléfono queda a nombre de quien lo usa ahora
+      async renovar() { if (PRUEBA || !puede() || Notification.permission !== "granted") return; try { const s = await sub(); if (s) await guardar(s); } catch (e) {} },
+      async quitar() { if (PRUEBA) { prueba = "pedir"; return; } try { const s = await sub(); if (s) { await sb.from("familia_push").delete().eq("endpoint", s.endpoint); await s.unsubscribe(); } } catch (e) {} },
+    };
+  })();
+  const AVISOS = { si: "Te llega una notificación cuando te toca, aunque tengas la app cerrada", pedir: "Una notificación en el teléfono cuando te toque en el Monopolio", instalar: "En el iPhone, primero pon el Recreo en tu pantalla de inicio y ábrelo desde ahí", bloqueadas: "Están bloqueadas: permítelas en los ajustes del teléfono", no: "Este navegador no puede recibir notificaciones" };
+  async function pintarAvisos() {
+    const e = await avisos.estado();
+    $("aj-avisos").setAttribute("aria-checked", String(e === "si")); $("aj-avisos").disabled = e === "no";
+    $("aj-avisos-nota").textContent = AVISOS[e];
+  }
+  $("aj-avisos").addEventListener("click", async () => {
+    const e = await avisos.estado();
+    if (e === "si") await avisos.quitar();
+    else if (e === "instalar") { toast("Primero ponlo en tu pantalla de inicio 📲"); $("btn-instalar").scrollIntoView({ block: "center" }); return; }
+    else { let r = "pedir"; try { r = await avisos.pedir(); } catch (x) {} toast(r === "si" ? "Listo: te avisamos cuando te toque 🔔" : r === "bloqueadas" ? "El teléfono no dio permiso para notificar" : "No se pudieron activar. Revisa tu conexión."); }
+    pintarAvisos();
+  });
+
   // Lo que la sala, los juegos y el ranking necesitan de aquí
   function prepararCompartido() {
     window.recreo = {
       sb, toast, lluvia, vibrar, pocoMovimiento, ago, diaHoy, aIso, claveDia, tz, fmt, prueba: PRUEBA, COLORES,
-      irA, mudo,
+      irA, mudo, avisos,
       get yo() {
         const m = D.yo() || {};
         return { id: m.usuario_id, nombre: m.nombre || "Tú", avatar: m.avatar || "🙂", color: m.color || "azul", colorHex: COLORES[m.color] || COLORES.azul };
@@ -314,9 +411,13 @@
       contCol.append(b);
     });
   }
+  // La base no deja que dos personas se llamen igual
+  const repetido = () => (/nombre_ocupado/.test(D.ultimoError() || "") ? "Ya hay alguien con ese nombre. Prueba con otro, o agrégale tu apellido." : "");
   function abrirPersonaje() {
     const yo = D.yo(), dato = (C.FAMILIA || []).find((p) => p.nombre === yo.nombre) || {};
-    const estado = { avatar: dato.avatar || yo.avatar || "🙂", color: dato.color || yo.color || "azul", nombre: yo.nombre };
+    // (a quien recién llega se le propone un personaje y un color al azar: los cambia si quiere)
+    const azar = (l) => l[Math.floor(Math.random() * l.length)], nuevo = !dato.avatar && PERSONAJES.indexOf(yo.avatar) < 0;
+    const estado = { avatar: dato.avatar || (nuevo ? azar(PERSONAJES) : yo.avatar), color: dato.color || (nuevo ? azar(Object.keys(COLORES)) : yo.color || "azul"), nombre: yo.nombre };
     $("pj-nombre").value = estado.nombre;
     const pintar = () => {
       const v = $("pj-vista"); v.className = `av xg c-${estado.color}`; v.textContent = estado.avatar;
@@ -326,11 +427,11 @@
     $("pj-nombre").oninput = () => ($("pj-vista-nombre").textContent = $("pj-nombre").value.trim() || estado.nombre);
     $("pj-listo").onclick = async () => {
       const nombre = $("pj-nombre").value.trim();
-      if (!nombre) { $("pj-error").textContent = "Escribe tu nombre (como quieres salir en el ranking)."; return; }
+      if (!nombre) { $("pj-error").textContent = "Escribe tu nombre (como quieres que te vean)."; return; }
       $("pj-listo").disabled = true;
       const fila = await D.editarMiembro({ nombre, avatar: estado.avatar, color: estado.color });
       $("pj-listo").disabled = false;
-      if (!fila) { $("pj-error").textContent = SIN_CONEXION + (D.ultimoError() ? ` (${D.ultimoError()})` : ""); return; }
+      if (!fila) { $("pj-error").textContent = repetido() || SIN_CONEXION + (D.ultimoError() ? ` (${D.ultimoError()})` : ""); return; }
       entrarApp(); lluvia("🎉", 18);
     };
     pintar();
@@ -358,7 +459,7 @@
     mostrar("app");
     pintarHola(); pintarSonido();
     irA("juegos");
-    if (!dentro) { dentro = true; window.dispatchEvent(new Event("recreo:dentro")); }
+    if (!dentro) { dentro = true; avisos.renovar(); window.dispatchEvent(new Event("recreo:dentro")); }
     else window.dispatchEvent(new Event("recreo:datos"));
   }
   function pintarHola() {
@@ -366,7 +467,14 @@
     av.className = `av g c-${yo.color}`; av.textContent = yo.avatar;
     $("hola-titulo").textContent = `¡Hola, ${yo.nombre}!`;
     $("sin-red").hidden = !D.sinRed();
+    recordarme();
   }
+  // Mandar el link: por el menú de compartir del teléfono o, si no tiene, por WhatsApp
+  $("btn-invitar").addEventListener("click", async () => {
+    const url = location.origin, texto = `¡Juguemos en el Recreo! 🎲 UNO, Monopolio, batalla naval y más. Crea tu cuenta y búscame: soy «${window.recreo.yo.nombre}».`;
+    if (navigator.share) { try { await navigator.share({ title: "Recreo", text: texto, url }); } catch (e) {} return; }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${texto} ${url}`)}`, "_blank", "noopener");
+  });
   window.addEventListener("recreo:datos", () => { if (dentro) { pintarHola(); if (!$("tab-yo").hidden) pintarYo(); } });
 
   // ---------- Yo ----------
@@ -386,14 +494,14 @@
     $("aj-vibrar").setAttribute("aria-checked", String(puedeVibrar()));
     $("f-nueva-clave").hidden = !esDeLaFamilia();
     $("yo-usuario").textContent = PRUEBA ? "Modo prueba" : user ? `Tu usuario: ${(user.email || "").split("@")[0]}` : "";
-    renderInstalar();
+    renderInstalar(); pintarAvisos();
   }
   $("f-nombre").addEventListener("submit", async (e) => {
     e.preventDefault();
     const nombre = $("yo-nombre-input").value.trim();
     if (!nombre) { toast("Escribe tu nombre"); return; }
     const fila = await D.editarMiembro({ nombre });
-    if (!fila) { toast("No se pudo guardar. " + SIN_CONEXION); return; }
+    if (!fila) { toast(repetido() || "No se pudo guardar. " + SIN_CONEXION); return; }
     $("yo-nombre-input").blur(); pintarYo(); pintarHola(); toast("Nombre guardado ✓");
   });
   $("aj-letra").addEventListener("click", () => ponerLetra(!letraGrande()));
@@ -416,6 +524,7 @@
   // también usan su cuenta en la otra app)
   async function cerrarSesion() {
     if (PRUEBA) { location.replace(location.pathname); return; }
+    await avisos.quitar(); // (este teléfono ya no recibe los turnos de quien se va)
     const { error } = await sb.auth.signOut({ scope: "local" });
     if (error) { toast("No se pudo cerrar la sesión. " + SIN_CONEXION); return; }
     try { sessionStorage.clear(); } catch (e) {}
@@ -424,8 +533,6 @@
   $("btn-salir").addEventListener("click", cerrarSesion);
 
   // ---------- instalar ----------
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-  const instalada = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   let promptInstalar = null;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); promptInstalar = e; renderInstalar(); });
   window.addEventListener("appinstalled", () => { promptInstalar = null; toast("¡Listo! El Recreo ya está en tu pantalla 🎉"); renderInstalar(); });

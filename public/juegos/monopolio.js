@@ -21,7 +21,10 @@
     "Quien gana elige qué se cena 🍕",
     "Quien pierde ordena la sala 🧹",
   ];
-  const GESTOS = ["😂", "😱", "👏", "😏", "😭", "🤝", "🎉", "🐢"];
+  // Las reacciones. Por el canal solo viaja cuál es: lo que no esté en estas listas no se muestra.
+  const GESTOS = ["😂", "😱", "👏", "😏", "😭", "🤝", "🎉", "🐢", "🤑", "😎", "🤬", "🤯", "🥶", "😴", "🙏", "💪", "🔥", "💀", "🤡", "👀", "😇", "🥳", "🤔", "😈"];
+  const FRASES = ["¡Págame! 💰", "¡Qué suerte! 🍀", "¡Nooo! 😫", "Jajaja 😂", "¿Hacemos un trato? 🤝", "¡Apúrate! ⏳", "¡Bien jugado! 👏", "¡Esa era mía! 😤", "Me quedé sin plata 🥲", "No fue personal 😇", "Me las vas a pagar 😈", "¡Última oferta! 🔨"];
+  const LANZAR = [["🍅", "un tomate"], ["💐", "flores"], ["💸", "billetes"], ["🎂", "una torta"], ["🧊", "un hielo"], ["🥇", "una medalla"]];
   const COLOR_AV = { azul: "#3B82F6", coral: "#E8603F", menta: "#0E9C82", uva: "#7A5AF0", sol: "#E8A400", hoja: "#3A9A3F" };
   const LARGOS = [[0, "Hasta el final", "La de siempre: gana quien no quiebra"], [40, "40 rondas", "Un par de horas; gana quien tiene más"], [20, "20 rondas", "Cerca de una hora; gana quien tiene más"]];
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -36,6 +39,9 @@
     mas: svg('<path d="M5.500 12h.01M12 12h.01M18.500 12h.01"/>'),
     ver: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     seguir: svg('<circle cx="12" cy="12" r="7.500"/><path d="M12 2.500v4M12 17.500v4M2.500 12h4M17.500 12h4"/>'),
+    micro: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M9 21h6"/>'),
+    sinMicro: svg('<path d="M9 6a3 3 0 0 1 6 0v5M15 14a3 3 0 0 1-6-2V9"/><path d="M5.500 11.500a6.500 6.500 0 0 0 10 5.500M18.500 11.500a6.500 6.500 0 0 1-.6 2.700M12 18v3M9 21h6M4 4l16 16"/>'),
+    colgar: svg('<path d="M3.500 14.500c0-6 17-6 17 0 0 1.500-.5 2.500-1.500 2.300l-3-.7c-.7-.2-1-.7-1-1.400v-1.500c-2-.7-4-.7-6 0v1.500c0 .7-.3 1.200-1 1.400l-3 .7c-1 .2-1.500-.8-1.500-2.300z"/>'),
     gesto: svg('<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14.500q3.500 3 7 0M9 9.500h.01M15 9.500h.01"/>'),
   };
   const JUGAR_SVG = '<svg class="ico" aria-hidden="true"><use href="#i-jugar"/></svg>'; // (solo en el Recreo: el ícono es de su página)
@@ -95,7 +101,7 @@
   const CLAVE_MUDO = () => (ctx && ctx.app === "recreo" ? "recreo-mudo" : "juegos-mudo");
   const mudo = () => leer(CLAVE_MUDO()) === "1";
   function activarAudio() {
-    try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { AC = null; }
+    try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); } catch (e) { AC = null; }
   }
   function tono(f, dur, tipo, vol, hacia, retraso) {
     if (mudo() || !AC || document.hidden) return;
@@ -124,7 +130,13 @@
     quita: () => [440, 330].forEach((f, i) => tono(f, 0.1, "triangle", 0.04, 0, i * 0.09)),
     reja: () => { tono(520, 0.1, "square", 0.045, 200); tono(140, 0.4, "sawtooth", 0.05, 60, 0.09); tono(1800, 0.25, "triangle", 0.018, 900, 0.09); },
     libre: () => [440, 587, 880].forEach((f, i) => tono(f, 0.12, "triangle", 0.045, 0, i * 0.08)),
-    turno: () => { tono(880, 0.09, "triangle", 0.05); tono(1175, 0.14, "triangle", 0.05, 0, 0.09); },
+    // La campana de «te toca»: dos golpes de bronce (un golpe son varios tonos que no calzan entre sí y se apagan a distinto ritmo)
+    campana: () => [0, 0.34].forEach((t, i) => [[1, 1.500, 0.1], [2, 1.100, 0.055], [2.760, 0.700, 0.045], [4.070, 0.400, 0.025], [5.430, 0.22, 0.018]].forEach(([k, dur, vol]) => tono(880 * k, dur, "sine", i ? vol * 0.85 : vol, 0, t))),
+    lanza: () => tono(300, 0.34, "sine", 0.04, 900),
+    cae: () => { tono(150, 0.16, "square", 0.05, 60); tono(900, 0.07, "triangle", 0.03, 300); },
+    burbuja: () => tono(620, 0.09, "sine", 0.035, 980),
+    sirena: () => [0, 0.3, 0.6].forEach((t) => { tono(620, 0.15, "triangle", 0.035, 830, t); tono(830, 0.15, "triangle", 0.035, 620, t + 0.15); }),
+    cohete: () => [0, 0.22, 0.48].forEach((t, i) => { tono(260, 0.2, "sine", 0.03, 1100, t); tono(90 + i * 20, 0.3, "sawtooth", 0.035, 40, t + 0.2); }),
     oferta: () => [659, 784, 659].forEach((f, i) => tono(f, 0.11, "sine", 0.05, 0, i * 0.1)),
     trato: () => [523, 659, 784, 1047].forEach((f, i) => tono(f, 0.13, "triangle", 0.05, 0, i * 0.07)),
     mal: () => { tono(260, 0.2, "square", 0.035, 180); tono(196, 0.3, "square", 0.035, 130, 0.18); },
@@ -210,18 +222,20 @@
         return conError(await q.maybeSingle());
       },
       crear: (d) => llamar({ accion: "crear", invitados: d.invitados, compus: d.compus, ficha: d.ficha, largo: d.largo, apuesta: d.apuesta || null }),
-      jugar: (id, jugada) => llamar({ accion: "jugar", id, jugada }),
+      jugar: (id, jugada, mirando) => llamar({ accion: "jugar", id, jugada, mirando }), // (a quien no esté mirando y haga falta, le llega una notificación)
       escuchar(fn) { oyente = fn; },
       // un canal por mesa, para que nadie más se entere de quién la está mirando
       sala(id, fn) {
         const c = window.VivoCanal(sb, `monopolio-mesa-${id}`, { config: { presence: { key: yoId } } }, (k) => {
           k.on("presence", { event: "sync" }, () => fn("presentes", Object.keys(k.presenceState())))
-            .on("broadcast", { event: "gesto" }, (p) => { if (p.payload) fn("gesto", p.payload); });
+            .on("broadcast", { event: "gesto" }, (p) => { if (p.payload) fn("gesto", p.payload); })
+            .on("broadcast", { event: "voz" }, (p) => { if (p.payload) fn("voz", p.payload); });
         });
         c.abrir();
         return {
           ver(si) { c.presencia(si ? { viendo: true } : null); },
-          gesto(g) { if (c.unido()) c.canal.send({ type: "broadcast", event: "gesto", payload: { quien: yoId, g } }); },
+          gesto(g, a) { if (c.unido()) c.canal.send({ type: "broadcast", event: "gesto", payload: { quien: yoId, g, a } }); },
+          voz(m) { if (c.unido()) c.canal.send({ type: "broadcast", event: "voz", payload: m }); },
           revisar() { c.revisar(); },
           cerrar() { c.apagar(); },
         };
@@ -246,6 +260,7 @@
       if (m.tipo === "quien") { if (sala.viendo) enviar({ tipo: "presente", id: m.id, quien: yoId, si: true }); }
       else if (m.tipo === "presente") { if (m.si) sala.p.add(m.quien); else sala.p.delete(m.quien); sala.fn("presentes", Array.from(sala.p)); }
       else if (m.tipo === "gesto") sala.fn("gesto", m);
+      else if (m.tipo === "voz") sala.fn("voz", m.m);
     };
     return {
       mesas: async () => s.todas().filter((m) => mias(m) && (m.estado === "espera" || m.estado === "jugando")).reverse(),
@@ -259,7 +274,8 @@
         enviar({ tipo: "quien", id });
         return {
           ver(si) { mia.viendo = si; enviar({ tipo: "presente", id, quien: yoId, si }); },
-          gesto(g) { enviar({ tipo: "gesto", id, quien: yoId, g }); },
+          gesto(g, a) { enviar({ tipo: "gesto", id, quien: yoId, g, a }); },
+          voz(m) { enviar({ tipo: "voz", id, m }); },
           revisar() {},
           cerrar() { if (mia.viendo) enviar({ tipo: "presente", id, quien: yoId, si: false }); mia.viendo = false; if (sala === mia) sala = null; },
         };
@@ -356,6 +372,7 @@
     } catch (e) { return; } // sin red, o la base todavía no tiene la tabla: se queda como estaba
     cambio();
     if (abierta() && E.pantalla === "salon") pintar();
+    abrirPendiente();
   }
   function alLlegar(tipo, m) {
     if (tipo === "conectado") { refrescar(); revisar(); return; }
@@ -373,6 +390,45 @@
     cambio();
     if (abierta() && E.pantalla === "salon") pintar();
   }
+  // «¡Te toca!»: suena la campana y vibra el teléfono, una sola vez por turno. (Con la app escondida no suena: ahí
+  // llega la notificación, que la manda el servidor.)
+  let llamado = "";
+  const turnoDe = (m) => { const P = m.partida; return `${m.id}-${P.turno}-${P.ronda}`; };
+  function llamarme(m) {
+    const k = turnoDe(m);
+    if (k === llamado || document.hidden) return;
+    llamado = k; SON.campana(); vibrar([220, 90, 220, 90, 420]);
+  }
+  // «Avísame cuando me toque»: la notificación en el teléfono (la pide la app: ctx.avisos)
+  let puedeAvisar = "no";
+  async function verAvisos() { if (!ctx || !ctx.avisos) { puedeAvisar = "no"; return; } try { puedeAvisar = await ctx.avisos.estado(); } catch (e) { puedeAvisar = "no"; } }
+  const TEXTO_AVISOS = { si: "Te avisamos en el teléfono cuando te toque 🔔 ✓", instalar: "En el iPhone, para recibir avisos hay que poner la app en la pantalla de inicio y abrirla desde ahí.", bloqueadas: "Las notificaciones están bloqueadas: permítelas en los ajustes del teléfono.", no: "Este navegador no puede recibir notificaciones." };
+  async function pedirAvisos(b) {
+    if (b) b.disabled = true;
+    try { puedeAvisar = await ctx.avisos.pedir(); } catch (e) { puedeAvisar = "pedir"; }
+    toast(puedeAvisar === "si" ? "Listo: te avisamos cuando te toque 🔔" : puedeAvisar === "pedir" ? "No se pudieron activar. Intenta de nuevo." : TEXTO_AVISOS[puedeAvisar]);
+    if (!abierta()) return;
+    if (E.hoja) pintarHoja();
+    if (E.pantalla === "mesa") pintarPanel(); else pintar();
+  }
+  function ofrecerAvisos(c) { // (en las esperas; quien dijo «ahora no» lo encuentra en «Más»)
+    if (!ctx.avisos || (E && E.practica) || puedeAvisar !== "pedir" || leer("monopolio-sin-avisos") === "1") return;
+    const d = nodo("div", "mo-avisame"), b = boton("mo-avisame-si", null, () => pedirAvisos(b), "avisame"), x = boton("mo-avisame-no", null, () => { anotar("monopolio-sin-avisos", "1"); d.remove(); });
+    b.append(nodo("span", "campana", "🔔"), nodo("span", null, "Avísame cuando me toque")); x.innerHTML = I.x; x.setAttribute("aria-label", "Ahora no");
+    d.append(b, x); c.append(d);
+  }
+  // Se tocó la notificación: derecho a la mesa que espera
+  let pendiente = /[?&]juego=monopolio\b/.test(location.search);
+  function abrirPendiente() {
+    if (!pendiente || R.falta) return;
+    pendiente = false;
+    if (/[?&]juego=monopolio\b/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash);
+    const m = mesaPrincipal();
+    if (abierta() && E.mesa && (!m || E.mesa.id === m.id)) return;
+    abrir("vivo", m && estadoMesa(m).nivel === 3 ? m.id : null);
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && /[?&]juego=monopolio\b/.test(e.data.url || "") && ctx) { pendiente = true; refrescar(); } });
+
   // Con la mesa cerrada, lo importante llega como aviso en la app
   function avisoFuera(antes, m) {
     if (!antes && m.estado === "espera" && m.creado_por !== yo()) { toast(`🎲 ${nombreId(m.creado_por)} te invitó a un Monopolio`); vibrar([80, 60, 80]); return; }
@@ -380,7 +436,7 @@
     if (m.estado === "cancelada") { if (m.partida.cancelo !== yo()) toast(antes.estado === "jugando" ? `${m.partida.cancelo ? nombreId(m.partida.cancelo) : "Alguien"} canceló el Monopolio: no ganó nadie` : "La invitación al Monopolio quedó cancelada"); }
     else if (m.estado === "terminada") toast(m.ganador === yo() ? "🏆 ¡Ganaste el Monopolio!" : `${/^compu/.test(m.ganador) ? "La compu" : nombreId(m.ganador)} ganó el Monopolio 😏`);
     else if (antes.estado === "espera" && m.estado === "jugando") toast("🎲 ¡Empezó el Monopolio!");
-    else if (m.esperan.indexOf(yo()) >= 0 && antes.esperan.indexOf(yo()) < 0) { toast(m.partida.fase === "subasta" ? "🔨 Hay una subasta en el Monopolio" : "🎲 Te toca en el Monopolio"); vibrar([40, 30, 40]); }
+    else if (m.esperan.indexOf(yo()) >= 0 && antes.esperan.indexOf(yo()) < 0) { toast(m.partida.fase === "subasta" ? "🔨 Hay una subasta en el Monopolio" : "🔔 ¡Te toca en el Monopolio!"); llamarme(m); }
     else if (meOfrecen(m) && !meOfrecen(antes)) { toast("🤝 Te ofrecen un trato en el Monopolio"); vibrar(60); }
   }
 
@@ -403,10 +459,12 @@
     V.nota = nodo("p", "mo-nota"); V.nota.setAttribute("role", "status");
     V.sobre = nodo("div", "mo-sobre");
     V.ver = boton("mo-boton ver", null, () => { if (!T) return; const si = !T.viendoTodo; if (si) T.verTodo(true); else seguirTurno(); pintarVer(); });
-    V.gesto = boton("mo-boton gesto", null, () => { V.gestos.hidden = !V.gestos.hidden; }); V.gesto.innerHTML = I.gesto; V.gesto.setAttribute("aria-label", "Mandar un gesto");
+    V.gesto = boton("mo-boton gesto", null, () => abrirGestos(V.gestos.hidden)); V.gesto.innerHTML = I.gesto; V.gesto.setAttribute("aria-label", "Reaccionar");
     V.gestos = nodo("div", "mo-gestos"); V.gestos.hidden = true;
-    GESTOS.forEach((g) => { const b = boton("mo-boton", g, () => mandarGesto(g)); b.setAttribute("aria-label", `Gesto ${g}`); V.gestos.append(b); });
-    V.escena.append(V.sobre, V.cartel, V.nota, V.ver, V.gesto, V.gestos);
+    V.micro = boton("mo-boton micro", null, () => tocarMicro());
+    V.colgar = boton("mo-boton colgar", null, () => { if (E && E.voz) { E.voz.salir(); toast("Saliste de la voz"); } }); V.colgar.innerHTML = I.colgar; V.colgar.setAttribute("aria-label", "Salir de la voz");
+    V.encima = [V.sobre, V.cartel, V.nota, V.ver, V.gesto, V.micro, V.colgar]; // (en orden: lo último queda más arriba)
+    V.encima.forEach((x) => V.escena.append(x));
     V.panel = nodo("div", "mo-panel");
     V.menu = nodo("nav", "mo-menu"); V.menu.setAttribute("aria-label", "La mesa");
     V.items = {};
@@ -418,16 +476,17 @@
     V.velo = nodo("div", "mo-velo"); V.velo.hidden = true; V.velo.addEventListener("click", () => cerrarHoja());
     V.hoja = nodo("div", "mo-hoja"); V.hoja.hidden = true;
     V.voz = nodo("p", "sr"); V.voz.setAttribute("aria-live", "polite");
-    marco.append(barra, V.cuerpo, V.mesa, V.velo, V.hoja, V.voz);
+    marco.append(barra, V.cuerpo, V.mesa, V.gestos, V.velo, V.hoja, V.voz);
     raiz.append(marco); document.body.append(raiz);
     V.raiz = raiz; V.marco = marco;
     raiz.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
-      if (E && E.hoja) cerrarHoja(); else salir();
+      if (!V.gestos.hidden) { abrirGestos(false); V.gesto.focus(); } else if (E && E.hoja) cerrarHoja(); else salir();
     });
     // tocar la mesa mientras algo se mueve: se apura
-    V.escena.addEventListener("click", () => { if (E && E.animando && T) { E.apurado = true; T.rapidez = 4; } });
+    raiz.addEventListener("click", (e) => { if (!V.gestos.hidden && !V.gestos.contains(e.target) && !V.gesto.contains(e.target)) abrirGestos(false); }, true);
+    V.escena.addEventListener("click", (e) => { if (e.target.closest(".mo-boton")) return; if (E && E.animando && T) { E.apurado = true; T.rapidez = 4; } });
     pintarSonido();
   }
   function pintarSonido() {
@@ -474,6 +533,7 @@
   }
   function soltarMesa() {
     if (!E) return;
+    if (E.voz) { E.voz.apagar(); E.voz = null; }
     if (E.sala) { E.sala.ver(false); E.sala.cerrar(); E.sala = null; }
     if (T) { T.apagar(); T = null; }
     if (V) { V.hoja.hidden = V.velo.hidden = true; limpiarSobre(); }
@@ -500,8 +560,10 @@
       E.sala = fuente.sala(m.id, (tipo, d) => {
         if (E !== e) return;
         if (tipo === "presentes") { E.presentes = d; if (E.pantalla === "mesa") { pintarJugadores(); pintarPanel(); } else pintar(); }
-        else if (d.quien !== yo()) verGesto(d.quien, d.g);
+        else if (tipo === "voz") { if (E.voz) E.voz.recibe(d); }
+        else if (d.quien !== yo()) verGesto(d.quien, d.g, false, d.a);
       });
+      if (window.VivoVoz && m.jugadores.length > 1) E.voz = window.VivoVoz({ yo: yo(), mandar: (x) => { if (E === e && E.sala) E.sala.voz(x); }, permitido: (id) => E === e && E.mesa.jugadores.indexOf(id) >= 0, alCambiar: () => { if (E === e) pintarVoz(); } });
       E.sala.ver(!document.hidden);
     }
     V.titulo.textContent = practica ? "Monopolio · práctica" : "Monopolio";
@@ -520,10 +582,11 @@
     if (T) T.apagar();
     armarJugadores(S);
     T = TB.crear(V.escena, { nombre, alTocar: (c) => { if (E && !E.animando) abrirHoja("titulo", c); }, alPaso: (i, n, c) => { SON.paso(i); if (c === 0 && i !== n) SON.salida(); }, alArrastrar: () => { E.manual = true; pintarVer(); }, fichas: S.js.map((j) => j.ficha) });
-    V.escena.append(V.sobre, V.cartel, V.nota, V.ver, V.gesto, V.gestos); // (los botones, por encima del tablero)
-    V.gesto.hidden = !!E.practica || otrosDe(m).length === 0; V.gestos.hidden = true;
+    V.encima.forEach((x) => V.escena.append(x)); // (los botones, por encima del tablero)
+    V.gestos.hidden = true; pintarVoz();
+    llamado = turnoDe(m); // (quien abre la mesa ya ve que le toca: la campana es para los turnos que vienen)
     T.rapidez = velocidad();
-    T.sincronizar(E.V); T.turno(S.turno); T.mirar(S.js[S.turno].pos, true);
+    T.sincronizar(E.V); T.turno(S.turno); T.mirar(S.js[S.turno].pos, true); T.hora(horaDe(S.ronda));
     pintarVer();
     const nuevas = S.log.filter((x) => x.n > desde);
     if (nuevas.length > 1) E.resumen = nuevas;
@@ -531,6 +594,9 @@
     pintarPanel();
     if (E.resumen) mientrasNoEstabas();
   }
+  // El cielo avanza cada tres rondas; con el teléfono en modo oscuro, del atardecer a la noche
+  const oscuro = window.matchMedia("(prefers-color-scheme: dark)");
+  const horaDe = (ronda) => (oscuro.matches ? ["tarde", "noche", "noche", "tarde"] : ["dia", "tarde", "noche", "manana"])[Math.floor(((ronda || 1) - 1) / 3) % 4];
   const guardarVisto = () => { if (E && E.mesa && !E.practica) anotar(vistoDe(E.mesa.id), String(E.encolado)); };
   const vistoDe = (id) => `monopolio-visto-${yo()}-${id}`; // hasta qué anotación se vio (por persona: el teléfono puede ser compartido)
   const velocidad = () => (leer("monopolio-rapido") === "1" ? 1.9 : 1);
@@ -551,6 +617,7 @@
       const inicio = S.log.length && S.log[0].n === 1;
       ponerMesa(m, S.n);
       if (!inicio) return;
+      llamado = ""; // (si parto yo, que suene la campana)
       E.V = M.vistaInicial(S); E.encolado = 0;
       T.sincronizar(E.V); T.mirar(0, true); pintarJugadores();
     }
@@ -595,8 +662,9 @@
     T.rapidez = velocidad();
     if (S.fase === "terminada") { mostrarFin(); return; }
     E.V = M.vista(S);
-    T.sincronizar(E.V); T.turno(S.turno);
+    T.sincronizar(E.V); T.turno(S.turno); T.hora(horaDe(S.ronda));
     V.cartel.classList.remove("ve");
+    if (S.js[S.turno].id === yo() && S.fase !== "subasta" && !E.practica) llamarme(E.mesa); // (si no se alcanzó a ver el cambio de turno)
     pintarJugadores(); pintarPanel();
     if (E.hoja) pintarHoja();
     if (!E.manual && !T.viendoTodo && S.fase !== "comprar" && S.fase !== "subasta") T.mirar(S.js[S.turno].pos);
@@ -662,7 +730,32 @@
       default: return "";
     }
   }
-  function cartel(t, clase) { V.cartel.textContent = t; V.cartel.className = `mo-cartel ve${clase ? ` ${clase}` : ""}`; decir(t); }
+  function cartel(t, clase, i) {
+    V.cartel.innerHTML = "";
+    if (i != null && i >= 0) { const f = S_().js[i].ficha; V.cartel.append(html("span", "mo-pz", TB.pieza(f, true))); V.cartel.style.setProperty("--c", M.ficha(f).color); clase = `${clase || ""} con-ficha`; }
+    V.cartel.append(nodo("span", null, t)); V.cartel.className = `mo-cartel ve${clase ? ` ${clase}` : ""}`; decir(t);
+  }
+  // Un texto que sube y se va, encima de una ficha (o de donde se diga): +$200, −$50…
+  function flota(p, t, clase) {
+    if (!p || document.hidden) return;
+    const s = nodo("span", `mo-flota ${clase || ""}`, t), w = V.escena.clientWidth;
+    s.style.left = `${Math.max(42, Math.min(w - 42, p.x))}px`; s.style.top = `${Math.max(70, p.y)}px`;
+    V.escena.append(s); setTimeout(() => s.remove(), seg(1500));
+  }
+  // Chispas que saltan desde un punto (un hotel, un color completo): varias tandas, como fuegos artificiales
+  function chispas(p, tandas, colores, donde) {
+    if (!p || poco() || document.hidden || !document.body.animate) return;
+    const caja = donde || V.escena, w = caja.clientWidth, c = colores || ["#ffc54d", "#f2604b", "#5cc7e8", "#fff", "#7bd389"];
+    for (let k = 0; k < tandas; k++) {
+      const x0 = Math.max(40, Math.min(w - 40, p.x + (k ? (k % 2 ? 1 : -1) * (34 + k * 14) : 0))), y0 = Math.max(50, p.y - 30 - (k % 3) * 26);
+      for (let i = 0; i < 14; i++) {
+        const s = nodo("i", "mo-chispa"), a = (i / 14) * Math.PI * 2 + k, r = 44 + ((i * 37 + k * 11) % 34);
+        s.style.left = `${x0}px`; s.style.top = `${y0}px`; s.style.background = c[(i + k) % c.length]; caja.append(s);
+        const an = s.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r * 0.8}px),calc(-50% + ${Math.sin(a) * r * 0.8}px)) scale(1.15)`, opacity: 1, offset: 0.4 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r}px),calc(-50% + ${Math.sin(a) * r + 34}px)) scale(.3)`, opacity: 0 }], { duration: 900, delay: k * 230, easing: "cubic-bezier(.2,.7,.4,1)", fill: "both" });
+        an.onfinish = an.oncancel = () => s.remove();
+      }
+    }
+  }
 
   // ---------- las animaciones de cada cosa ----------
   const pausa = (ms) => T.espera(ms);
@@ -670,27 +763,29 @@
   async function animar(e) {
     const S = S_(), VV = E.V, yoMismo = e.j != null && soy(e.j);
     const aplicar = () => { M.mostrar(VV, e); };
-    if (e.t === "carta") cartel(q(e.j, "Sacas una carta…", "saca una carta…")); else if (e.t !== "turno" && e.t !== "puja") cartel(texto(e));
+    const quien = e.j != null ? e.j : e.t === "plata" && e.de < 0 ? e.a : e.de;
+    if (e.t === "carta") cartel(q(e.j, "Sacas una carta…", "saca una carta…"), "", e.j); else if (e.t !== "turno" && e.t !== "puja") cartel(texto(e), "", quien);
     switch (e.t) {
       case "orden": await sorteo(e); break;
       case "turno":
         aplicar(); T.turno(e.j); pintarJugadores(); T.guardarDados();
         T.mirar(VV.js[e.j].pos);
         if (e.u) { cartel("¡Última ronda! 🏁", "mio"); SON.salida(); vibrar([50, 40, 50]); await pausa(1300); }
-        if (yoMismo) { cartel("¡Te toca! 🎲", "mio"); SON.turno(); vibrar([40, 30, 40]); await pausa(520); } else { cartel(`Le toca a ${nom(e.j)}`); await pausa(380); }
+        if (yoMismo) { cartel("¡Te toca!", "mio campana", e.j); if (E.practica) { SON.campana(); vibrar([220, 90, 220]); } else llamarme(E.mesa.partida.turno === e.j ? E.mesa : { id: E.mesa.id, partida: { turno: e.j, ronda: `n${e.n}` } }); await pausa(760); } else { cartel(`Le toca a ${nom(e.j)}`, "", e.j); await pausa(380); }
         break;
       case "dados": {
         if (!T.agitando) { T.mirar(VV.js[e.j].pos); await pausa(160); }
         SON.dados(); vibrar(25);
-        cartel(yoMismo ? "Tiras los dados…" : `${nom(e.j)} tira los dados…`);
+        cartel(yoMismo ? "Tiras los dados…" : `${nom(e.j)} tira los dados…`, "", e.j);
         await T.tirar(e.a, e.b);
-        cartel(texto(e), e.a === e.b && !e.para ? "dobles" : "");
+        cartel(texto(e), e.a === e.b && !e.para ? "dobles" : "", e.j);
+        flota(T.dondeDados(), String(e.a + e.b), e.a === e.b ? "suma dobles" : "suma");
         if (e.a === e.b) vibrar([30, 40, 30]);
         await pausa(520);
         break;
       }
       case "mueve": aplicar(); await T.caminar(e.j, e.a, e.modo); await pausa(180); break;
-      case "preso": SON.mal(); vibrar([90, 50, 90]); aplicar(); setTimeout(() => SON.reja(), seg(1150)); await T.encerrar(e.j); pintarJugadores(); reaccion(e.j, "😭"); await pausa(420); break;
+      case "preso": SON.sirena(); V.escena.classList.add("sirena"); setTimeout(() => V.escena.classList.remove("sirena"), 1700); vibrar([90, 50, 90]); aplicar(); setTimeout(() => SON.reja(), seg(1150)); await T.encerrar(e.j); pintarJugadores(); reaccion(e.j, "😭"); await pausa(420); break;
       case "libre": aplicar(); SON.libre(); await T.liberar(e.j); pintarJugadores(); break;
       case "sigue": aplicar(); T.saltar(e.j); await pausa(700); break;
       case "plata": {
@@ -698,6 +793,8 @@
         aplicar();
         if (e.por === "salida") SON.salida(); else if (e.de >= 0 && soy(e.de)) SON.paga(); else SON.plata();
         if (e.de >= 0 && soy(e.de) && e.m >= 100) vibrar(60);
+        if (e.de >= 0) flota(T.donde(e.de), `−${$(e.m)}`, "baja");
+        if (e.a >= 0) setTimeout(() => { if (T && E && E.V === VV) flota(T.donde(e.a), `+${$(e.m)}`, "sube"); }, e.de >= 0 ? seg(420) : 0);
         await Promise.all([billetes(e.de, e.a, e.m), rodarPlata(antes, 260)]);
         if (e.por === "renta" && e.m >= 300) { SON.golpe(); temblar(e.de); }
         if (e.por === "renta" && e.m >= 60) { if (S.js[e.de].bot && (e.m >= 300 || e.n % 2)) reaccion(e.de, e.m >= 300 ? "😱" : "😭"); else reaccion(e.a, "😏"); }
@@ -724,7 +821,7 @@
       case "casa": case "vende": {
         const antes = VV.js.map((j) => j.plata);
         aplicar(); T.mirar(e.c); await pausa(560);
-        if (e.t === "casa") { if (e.sub) SON.martillo(); SON.casa(); if (e.k === 5) reaccion(e.j, "🎉"); } else SON.quita();
+        if (e.t === "casa") { if (e.sub) SON.martillo(); SON.casa(); if (e.k === 5) { reaccion(e.j, "🎉"); SON.cohete(); chispas(T.dondeCasilla(e.c), 4); } } else SON.quita();
         T.brillar(e.c);
         await Promise.all([T.edificar(e.c, e.k, true), rodarPlata(antes, 100)]);
         await pausa(e.k === 5 ? 520 : 200);
@@ -839,7 +936,7 @@
     sello.style.setProperty("--c", M.ficha(S_().js[e.j].ficha).color);
     l.forEach((c, i) => { const t = dibujoTitulo(c); t.style.setProperty("--k", String(i)); t.style.setProperty("--g1", `${(i - (l.length - 1) / 2) * 15}deg`); t.style.setProperty("--x1", `${(i - (l.length - 1) / 2) * 62}px`); d.append(t); });
     d.append(sello, nodo("small", null, mio ? "La renta se duplica y ya puedes construir" : "Cobra el doble y ya puede construir"));
-    T.mirar(l[1]); SON.color(); vibrar(mio ? [40, 40, 40, 40, 120] : 30);
+    T.mirar(l[1]); SON.color(); chispas({ x: V.escena.clientWidth / 2, y: V.escena.clientHeight * 0.34 }, mio ? 5 : 3); vibrar(mio ? [40, 40, 40, 40, 120] : 30);
     if (mio && ctx.lluvia) ctx.lluvia("🎉", 12);
     reaccion(e.j, "🎉");
     return encima(d, seg(mio ? 2600 : 1900), true);
@@ -893,18 +990,104 @@
     if (l.s) d.append(nodo("i", "gris", l.s > 1 ? `Cárcel ×${l.s}` : "Carta de la cárcel"));
     return d;
   }
-  function mandarGesto(g) {
-    V.gestos.hidden = true;
-    if (!E || !E.sala) return;
-    E.sala.gesto(g); verGesto(yo(), g);
+  // ---------- reaccionar: emojis, frases y cosas que se lanzan ----------
+  let tipoGesto = "emojis", blanco = null, ultimoGesto = 0;
+  const llegaron = {}; // (a quien manda demasiado seguido no se le muestra todo)
+  function abrirGestos(si) {
+    V.gestos.hidden = !si; V.gesto.setAttribute("aria-expanded", String(!!si));
+    if (!si) return;
+    // sobre el botón; en pantallas bajitas sube hasta tapar a los jugadores
+    const a = V.marco.getBoundingClientRect(), b = V.escena.getBoundingClientRect();
+    V.gestos.style.left = `${b.left - a.left + 10}px`; V.gestos.style.bottom = `${a.bottom - b.bottom + 62}px`; V.gestos.style.maxHeight = `${b.bottom - a.top - 72}px`;
+    pintarGestos();
   }
-  function verGesto(id, g, callado) {
-    if (GESTOS.indexOf(g) < 0 || !E || !E.mesa || !E.mesa.partida.js || !T) return;
-    const i = E.mesa.partida.js.findIndex((j) => j.id === id);
-    if (i < 0 || !V.jug || E.pantalla !== "mesa") return;
-    const s = nodo("span", "mo-gesto", g), p = centroDe(V.jug[i].b);
-    s.style.left = `${p[0]}px`; s.style.top = `${p[1]}px`;
-    V.marco.append(s); setTimeout(() => s.remove(), 2200); if (!callado) vibrar(20);
+  function pintarGestos() {
+    const g = V.gestos, S = S_(), otros = S.js.map((j, i) => i).filter((i) => S.js[i].id !== yo() && S.js[i].vivo);
+    g.innerHTML = ""; g.className = `mo-gestos ${tipoGesto}`;
+    const t = nodo("div", "mo-gestos-tipos");
+    [["emojis", "Emojis"], ["frases", "Frases"]].concat(otros.length ? [["lanzar", "Lanzar"]] : []).forEach(([k, x]) => { const b = boton(k === tipoGesto ? "on" : "", x, () => { tipoGesto = k; pintarGestos(); }); b.setAttribute("aria-pressed", String(k === tipoGesto)); t.append(b); });
+    const c = nodo("div", "mo-gestos-in");
+    if (tipoGesto === "frases") FRASES.forEach((x, k) => c.append(boton("mo-frase", x, () => mandarGesto(`f${k}`))));
+    else if (tipoGesto === "lanzar") {
+      if (otros.indexOf(blanco) < 0) blanco = otros.indexOf(S.turno) >= 0 ? S.turno : otros[0];
+      const q_ = nodo("div", "mo-blancos");
+      otros.forEach((i) => { const b = boton(i === blanco ? "on" : "", null, () => { blanco = i; pintarGestos(); }); b.append(html("span", "mo-pz", TB.pieza(S.js[i].ficha)), nodo("span", null, nom(i))); b.setAttribute("aria-pressed", String(i === blanco)); b.style.setProperty("--c", M.ficha(S.js[i].ficha).color); q_.append(b); });
+      c.append(q_);
+      LANZAR.forEach(([x, n]) => { const b = boton("mo-emoji", x, () => mandarGesto(x, S.js[blanco].id)); b.setAttribute("aria-label", `Lanzarle ${n} a ${nom(blanco)}`); c.append(b); });
+    } else GESTOS.forEach((x) => { const b = boton("mo-emoji", x, () => mandarGesto(x)); b.setAttribute("aria-label", `Reaccionar con ${x}`); c.append(b); });
+    g.append(t, c);
+  }
+  function mandarGesto(g, a) {
+    if (!E || E.pantalla !== "mesa" || Date.now() - ultimoGesto < 350) return;
+    ultimoGesto = Date.now();
+    if (tipoGesto !== "emojis") abrirGestos(false); // (los emojis se pueden mandar varios seguidos)
+    if (E.sala) E.sala.gesto(g, a);
+    verGesto(yo(), g, false, a);
+    // en la práctica, la compu contesta
+    const S = S_(), e = E, bots = S.js.map((j, i) => i).filter((i) => S.js[i].bot && S.js[i].vivo);
+    if (E.practica && bots.length) { const i = a ? S.js.findIndex((j) => j.id === a) : bots[Math.floor(Math.random() * bots.length)], r = a ? ["😤", "🤬", "😂", "😱", "🙏"] : ["😂", "😎", "👀", "😏", "🤔", "💪"]; setTimeout(() => { if (E === e) { if (a && Math.random() < 0.5) verGesto(S.js[i].id, a === S.js[i].id ? "🍅" : g, true, yo()); else verGesto(S.js[i].id, r[Math.floor(Math.random() * r.length)], true); } }, 1100); }
+  }
+  function verGesto(id, g, callado, a) {
+    if (typeof g !== "string" || !E || !E.mesa || !E.mesa.partida.js || !T || !V.jug || E.pantalla !== "mesa") return;
+    const js = E.mesa.partida.js, i = js.findIndex((j) => j.id === id), frase = /^f\d+$/.test(g) ? FRASES[Number(g.slice(1))] : null, tira = a != null && LANZAR.some((x) => x[0] === g), k = tira ? js.findIndex((j) => j.id === a) : -1;
+    if (i < 0 || (!frase && !tira && GESTOS.indexOf(g) < 0) || (tira && (k < 0 || k === i))) return;
+    if (id !== yo() && !callado) { if (Date.now() - (llegaron[id] || 0) < 250) return; llegaron[id] = Date.now(); }
+    const p = centroDe(V.jug[i].b), ancho = V.marco.clientWidth;
+    if (tira) { lanzar(p, k, g); return; }
+    const s = nodo("span", frase ? "mo-dice" : "mo-gesto", frase || g);
+    s.style.top = `${p[1]}px`;
+    if (frase) { SON.burbuja(); s.style.setProperty("--c", M.ficha(js[i].ficha).color); s.style.left = `${p[0]}px`; V.marco.append(s); const w = s.offsetWidth / 2 + 8, x = Math.max(w, Math.min(ancho - w, p[0])); s.style.left = `${x}px`; s.style.setProperty("--p", `${p[0] - x}px`); }
+    else { s.style.left = `${Math.max(34, Math.min(ancho - 34, p[0] + (Math.random() * 24 - 12)))}px`; V.marco.append(s); }
+    setTimeout(() => s.remove(), frase ? 3200 : 2400);
+    if (!callado && id !== yo()) vibrar(20);
+  }
+  // Vuela en arco desde quien lo lanza y se estrella en la otra persona
+  function lanzar(de, k, g) {
+    const a = centroDe(V.jug[k].b), s = nodo("span", "mo-vuela", g), x = a[0] - de[0], y = a[1] - de[1], mio = soy(k);
+    const llega = () => {
+      s.remove(); if (!E || !V.jug || !V.jug[k]) return;
+      SON.cae(); if (mio) vibrar([40, 30, 60]);
+      temblar(k);
+      for (let n = 0; n < 7; n++) { const t = nodo("span", "mo-trozo", g), r = (n / 7) * Math.PI * 2; t.style.left = `${a[0]}px`; t.style.top = `${a[1]}px`; t.style.setProperty("--tx", `${Math.cos(r) * 46}px`); t.style.setProperty("--ty", `${Math.sin(r) * 34 + 18}px`); V.marco.append(t); setTimeout(() => t.remove(), 800); }
+      const q_ = nodo("span", "mo-plaf", g); q_.style.left = `${a[0]}px`; q_.style.top = `${a[1]}px`; V.marco.append(q_); setTimeout(() => q_.remove(), 1500);
+    };
+    SON.lanza();
+    s.style.left = `${de[0]}px`; s.style.top = `${de[1]}px`; V.marco.append(s);
+    if (poco() || document.hidden || !s.animate) { llega(); return; }
+    const alto = 120, an = s.animate([0, 0.25, 0.5, 0.75, 1].map((t) => ({ transform: `translate(calc(-50% + ${x * t}px),calc(-50% + ${y * t + alto * Math.sin(Math.PI * t)}px)) rotate(${t * 540}deg) scale(${1 + Math.sin(Math.PI * t) * 0.9})` })), { duration: 680, easing: "linear" });
+    an.onfinish = llega; an.oncancel = () => s.remove();
+  }
+
+  // ---------- hablar en la mesa (vivo-voz.js) ----------
+  async function tocarMicro() {
+    const v = E && E.voz, e = E;
+    if (!v) return;
+    if (v.estado === "entrando") return;
+    const primera = v.estado === "fuera", otros = v.quienes().length;
+    if (primera) await v.entrar(); else await v.alternar();
+    if (E !== e || v.estado !== "dentro") return;
+    if (v.problema) toast(v.problema === "permiso" ? "Sin permiso para el micrófono: puedes escuchar. Para hablar, permítelo en los ajustes del navegador." : "No encontramos un micrófono: puedes escuchar.");
+    else if (primera) toast(otros ? "Ya te oyen 🎙️" : "Micrófono prendido 🎙️ Te oyen quienes toquen el micrófono en esta mesa. No se graba.");
+  }
+  let invito = "";
+  function pintarVoz() {
+    if (!V || !V.micro) return;
+    const v = E && E.voz, S = E && E.mesa && E.mesa.partida.js ? E.mesa.partida : null;
+    V.micro.hidden = !v || E.pantalla !== "mesa"; V.colgar.hidden = V.micro.hidden || v.estado === "fuera";
+    if (!v || !S || !V.jug) return;
+    const g = v.quienes(), dentro = v.estado === "dentro", mudo_ = dentro && !v.mic;
+    V.micro.className = `mo-boton micro${dentro ? (v.mic ? " on" : " mudo") : g.length ? " llaman" : ""}${v.estado === "entrando" ? " entrando" : ""}${v.hablo ? " habla" : ""}`;
+    const ic = mudo_ ? "sinMicro" : "micro"; if (V.micro.dataset.ic !== ic) { V.micro.dataset.ic = ic; V.micro.innerHTML = I[ic]; }
+    V.micro.dataset.n = !dentro && g.length ? String(g.length) : "";
+    V.micro.setAttribute("aria-label", dentro ? (v.mic ? "Silenciar mi micrófono" : "Prender mi micrófono") : g.length ? `Hablar con ${listaNombres(g.map((x) => nombreId(x.id)))}` : "Hablar con la mesa");
+    S.js.forEach((j, i) => {
+      const x = j.id === yo() ? (dentro ? { mic: v.mic, habla: v.hablo } : null) : g.find((y) => y.id === j.id), c = V.jug[i];
+      if (!c) return;
+      c.voz.hidden = !x; c.b.classList.toggle("habla", !!x && x.habla);
+      const n = x ? (x.mic ? "micro" : "sinMicro") : ""; if (n && c.voz.dataset.ic !== n) { c.voz.dataset.ic = n; c.voz.innerHTML = I[n]; c.voz.classList.toggle("mudo", n === "sinMicro"); }
+    });
+    if (!dentro && g.length) { const k = g.map((x) => x.id).join(); if (k !== invito) { invito = k; if (v.estado === "fuera") toast(`🎙️ ${listaNombres(g.map((x) => nombreId(x.id)))} ${g.length > 1 ? "están" : "está"} en la voz: toca el micrófono para hablar`); } }
+    else if (!g.length) invito = "";
   }
 
   // ---------- quiénes están en la mesa ----------
@@ -913,10 +1096,11 @@
     V.jug = S.js.map((j, i) => {
       const b = boton("mo-jug", null, () => abrirHoja("titulos", i), `jug-${i}`);
       b.style.setProperty("--c", M.ficha(j.ficha).color);
-      const plata = nodo("b"), n = nodo("small", null, nom(i)), t = nodo("span", "txt");
-      t.append(n, plata); b.append(html("span", "mo-pz", TB.pieza(j.ficha)), t);
+      const plata = nodo("b"), n = nodo("small", null, nom(i)), t = nodo("span", "txt"), colores = nodo("span", "mo-colores"), voz = nodo("span", "mo-voz");
+      voz.hidden = true; voz.setAttribute("aria-hidden", "true"); colores.setAttribute("aria-hidden", "true");
+      t.append(n, plata, colores); b.append(html("span", "mo-pz", TB.pieza(j.ficha)), t, voz);
       V.jugadores.append(b);
-      return { b, plata, n };
+      return { b, plata, n, colores, voz };
     });
     pintarJugadores();
   }
@@ -927,8 +1111,14 @@
       const j = V.jug[i], p = S.js[i], enLinea = !p.bot && p.id !== yo() && E.presentes.indexOf(p.id) >= 0;
       j.b.className = `mo-jug${i === E.V.turno && v.vivo ? " turno" : ""}${v.vivo ? "" : " fuera"}${v.preso ? " preso" : ""}${enLinea ? " en-linea" : ""}${p.id === yo() ? " yo" : ""}`;
       j.plata.textContent = v.vivo ? $(v.plata) : "Fuera";
+      // un palito por cada color que tiene; lleno cuando lo completó
+      const g = {}; Object.keys(E.V.lotes).forEach((c) => { if (E.V.lotes[c].d === i) { const k = TABLERO[c].g || "gris"; g[k] = (g[k] || 0) + 1; } });
+      const d = Object.keys(M.GRUPOS).concat("gris").filter((k) => g[k]).map((k) => `${k}${M.GRUPOS[k] && g[k] === M.GRUPOS[k].lotes.length ? "+" : ""}`).join();
+      if (j.colores.dataset.d !== d) { j.colores.dataset.d = d; j.colores.innerHTML = ""; d.split(",").filter(Boolean).forEach((k) => j.colores.append(nodo("i", `g-${k.replace("+", "")}${/\+/.test(k) ? " todo" : ""}`))); }
       j.b.setAttribute("aria-label", `${nom(i)}: ${v.vivo ? `${$(v.plata)}${v.preso ? ", en la cárcel" : ""}` : "fuera de la partida"}${enLinea ? ", mirando la mesa" : ""}. Ver sus propiedades`);
     });
+    V.escena.classList.toggle("mi-turno", S.js[E.V.turno].id === yo() && E.V.js[E.V.turno].vivo);
+    pintarVoz();
     // que se vea a quien le toca, si no caben todos
     const t = V.jug[E.V.turno].b, c = V.jugadores;
     if (c.scrollWidth > c.clientWidth + 4) { const x = t.offsetLeft - c.clientWidth / 2 + t.offsetWidth / 2; if (c.scrollTo) c.scrollTo({ left: x, behavior: poco() ? "auto" : "smooth" }); else c.scrollLeft = x; }
@@ -966,6 +1156,7 @@
       di(S.fase === "comprar" ? `${nom(k)} decide si compra ${nombre(S.cola[0].c)}…` : S.fase === "fin" ? `${nom(k)} todavía tiene los dados…` : `Le toca tirar a ${nom(k)}…`);
       ausente(p, S, [k]);
       rapidas(p, S, i);
+      ofrecerAvisos(p);
     }
     menuActivo();
     if (foco) { const n = p.querySelector(`[data-foco="${foco}"]`); if (n) n.focus({ preventScroll: true }); }
@@ -1124,7 +1315,7 @@
     if (T) { if (T.viendoTodo && tira) T.verTodo(false); if (tira) { V.cartel.className = "mo-cartel"; T.mirar(E.V.js[E.V.turno].pos); T.agitar(); vibrar(20); } }
     if (E.pantalla === "mesa") pintarPanel();
     let r = null;
-    try { r = await (E.practica || fuente).jugar(E.mesa.id, jugada); }
+    try { r = await (E.practica || fuente).jugar(E.mesa.id, jugada, E.presentes); }
     catch (er) { r = { error: "No se pudo jugar. Revisa tu conexión." }; }
     if (E !== e) return false;
     E.ocupado = false;
@@ -1326,6 +1517,7 @@
     c.append(nodo("h4", "mo-h4", "Cuánto tiene cada uno, con sus propiedades"), tabla, nodo("p", "bn-nota", `En el banco quedan ${S.casas} casas y ${S.hoteles} hoteles.`));
     if (E.mesa.apuesta) c.append(nodo("p", "bn-apuesta-ver", `Se juegan: «${E.mesa.apuesta}»`));
     c.append(boton(CL().secundario, "Cómo se juega", () => abrirHoja("reglas"), "reglas"));
+    if (ctx.avisos && !E.practica) { if (puedeAvisar === "pedir") c.append(boton(CL().secundario, "🔔 Avísame cuando me toque", (e) => pedirAvisos(e.currentTarget), "avisos")); else c.append(nodo("p", "bn-nota", TEXTO_AVISOS[puedeAvisar])); }
     const rapido = leer("monopolio-rapido") === "1";
     const v = boton(CL().secundario, rapido ? "Animaciones: rápidas" : "Animaciones: normales", () => { anotar("monopolio-rapido", rapido ? "0" : "1"); pintarHoja(); }, "rapido"); c.append(v);
     if (vivo) {
@@ -1417,7 +1609,7 @@
           pintar();
         }, `con-${r.id}`), t = nodo("span", "bn-persona-txt");
         b.setAttribute("aria-pressed", String(on));
-        t.append(nodo("b", null, r.nombre), nodo("small", null, r.adaptador ? (otros.length ? "Los dos solos, o también con la familia" : "Una mesa para los dos") : "De la familia")); b.append(avatarDe(r), t, nodo("span", "mo-visto", on ? "✓" : "")); d.append(b);
+        t.append(nodo("b", null, r.nombre), nodo("small", null, r.adaptador ? (otros.length ? "Los dos solos, o también con la familia" : "Una mesa para los dos") : ctx.app === "recreo" ? "Toca para invitar" : "Del Recreo")); b.append(avatarDe(r), t, nodo("span", "mo-visto", on ? "✓" : "")); d.append(b);
       });
       c.append(d);
     };
@@ -1471,9 +1663,10 @@
       return;
     }
     const faltan = P.sillas.filter((s) => !s.ficha);
+    ofrecerAvisos(c);
     faltan.forEach((s) => { const d = nodo("div", "bn-fuera"); d.append(nodo("span", null, `Falta ${nombreId(s.id)}.`), botonAvisar(s.id)); c.append(d); });
     if (creo && P.sillas.length - faltan.length + P.compus >= 2 && faltan.length) c.append(boton(CL().secundario, `Empezar sin ${listaNombres(faltan.map((s) => nombreId(s.id)))}`, () => hacer({ t: "empezar" }), "empezar"));
-    c.append(nodo("p", "bn-nota", deDos(m) ? "Empieza solo cuando estén los dos. Puedes salir: te avisamos." : "Empieza solo cuando estén todos. Puedes salir y volver cuando quieras."));
+    c.append(nodo("p", "bn-nota", deDos(m) ? "Empieza solo cuando estén los dos. Puedes salir: te avisamos." : puedeAvisar === "si" ? "Empieza solo cuando estén todos. Puedes salir: te avisamos cuando te toque 🔔" : "Empieza solo cuando estén todos. Puedes salir y volver cuando quieras."));
     c.append(boton(CL().enlace, creo ? "Cancelar la invitación" : "Salir de la mesa", () => abrirSalir(m, "cancelar"), "cancelar"));
   };
   PINTAR.cancelada = (c) => {
@@ -1594,6 +1787,12 @@
     if (gane) { SON.gana(); vibrar([60, 40, 60, 40, 220]); if (ctx.lluvia) setTimeout(() => ctx.lluvia("🏆", 18), 500); } else SON.pierde();
     decir(gane ? "¡Ganaste la partida!" : `Ganó ${nom(S.ganador)}`);
     pintar(); enfocar();
+    // fuegos artificiales sobre la ciudad que quedó, con el color de quien ganó
+    const e = E, color = M.ficha(S.js[S.ganador].ficha).color;
+    [900, 2100, 3500].concat(gane ? [4900, 6300] : []).forEach((t, i) => setTimeout(() => {
+      const f = E === e && V.cuerpo.querySelector(".mo-foto");
+      if (f) { if (i < 3) SON.cohete(); chispas({ x: f.clientWidth * [0.3, 0.68, 0.5, 0.22, 0.8][i], y: f.clientHeight * 0.34 }, 3, [color, "#ffc54d", "#fff", "#ff7b62", "#7ce0c3"], f); }
+    }, t));
     if (!E.practica) refrescar();
   }
   // Lo que dejó la partida: quién fue el mejor (o el peor) en cada cosa. Con más de dos empatados, no sale.
@@ -1632,7 +1831,7 @@
     c.append(nodo("p", "bn-texto", { quiebra: "Los demás quedaron en bancarrota.", rondas: `Se cumplieron las ${S.largo} rondas: gana quien tiene más.`, acuerdo: "Decidieron terminar y contar: gana quien tiene más.", compus: "Ya no quedaban personas en la mesa." }[S.fin.por] || ""));
     const pod = nodo("div", "mo-podio");
     [1, 0, 2].filter((k) => t[k]).forEach((k) => { const d = nodo("div", `p${k + 1}`), j = S.js[t[k].j]; d.style.setProperty("--c", M.ficha(j.ficha).color); d.append(html("span", "mo-pz", TB.pieza(j.ficha)), nodo("b", null, nom(t[k].j)), nodo("i", null, String(k + 1))); pod.append(d); });
-    c.append(pod);
+    const foto = html("div", "mo-foto", TB.postal(S)); foto.append(pod); c.append(foto);
     const l = nodo("ol", "mo-tabla"); t.forEach((x) => { const li = nodo("li", x.vivo ? null : "fuera"); li.append(html("span", "mo-pz", TB.pieza(S.js[x.j].ficha)), nodo("span", null, nom(x.j)), nodo("b", null, x.vivo ? $(x.total) : "Bancarrota")); l.append(li); }); c.append(l);
     if (m.apuesta && !E.practica) c.append(nodo("p", "bn-apuesta-ver deuda", gane ? `Ganaste la apuesta: «${m.apuesta}»` : `${nom(S.ganador)} ganó la apuesta: «${m.apuesta}»`));
     const marca = E.practica ? null : marcador(m); if (marca) c.append(nodo("p", "bn-nota", marca));
@@ -1669,10 +1868,13 @@
     ctx = op; R = { mesas: [], historial: [], falta: true };
     fuente = ctx.prueba ? fuentePrueba() : fuenteVivo();
     fuente.escuchar(alLlegar);
+    verAvisos();
     refrescar();
   }
   function ponerRivales(lista) { if (!ctx) return; ctx.rivales = lista; cambio(); if (abierta() && E.pantalla !== "mesa") pintar(); }
   async function alDia() { if (!ctx) return; ponerAlDia(); await refrescar(); }
+  // (los navegadores solo dejan sonar después de un toque: así la campana suena aunque la mesa esté cerrada)
+  document.addEventListener("pointerdown", () => { if (ctx && R.mesas.length && (!AC || AC.state !== "running")) activarAudio(); }, { passive: true });
   window.addEventListener("popstate", () => { if (abierta() && !(history.state && history.state.monopolio)) cerrar(); });
   document.addEventListener("visibilitychange", () => { if (E && E.sala) E.sala.ver(!document.hidden); ponerAlDia(); });
 

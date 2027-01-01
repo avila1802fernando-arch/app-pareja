@@ -133,7 +133,7 @@ ok(!cambios, "Nosotros sin cambios (public/, schema.sql, avisos.sql, funciones y
 // ---------- 4. juegos en vivo ----------
 // batalla.js, uno.js, monopolio.js, sus motores y sus estilos se usan tal cual en las dos apps: lo propio de cada una
 // llega por el ctx que les pasa su sala.js y por las --v-* de su juegos.css.
-const COMPARTIDOS = ["vivo-canal.js", "vivo-salir.js", "batalla-motor.js", "batalla.js", "batalla.css", "uno-motor.js", "uno.js", "uno.css",
+const COMPARTIDOS = ["vivo-canal.js", "vivo-salir.js", "vivo-voz.js", "batalla-motor.js", "batalla.js", "batalla.css", "uno-motor.js", "uno.js", "uno.css",
   "monopolio-motor.js", "monopolio-tablero.js", "monopolio-tablero.css", "monopolio.js", "monopolio.css"];
 for (const f of COMPARTIDOS) {
   const a = leer(`public/juegos/${f}`), b = leer(`familia/juegos/${f}`);

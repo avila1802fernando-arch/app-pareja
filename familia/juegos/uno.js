@@ -29,16 +29,30 @@
   ];
   // El color del círculo de cada persona del Recreo (el mismo de su ranking)
   const COLOR_AV = { azul: "#3B82F6", coral: "#E8603F", menta: "#0E9C82", uva: "#7A5AF0", sol: "#E8A400", hoja: "#3A9A3F" };
-  const ICONO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="5.2" width="10" height="14.5" rx="2" transform="rotate(-12 8.2 12.4)"/><rect x="10.8" y="4.3" width="10" height="14.5" rx="2" transform="rotate(10 15.8 11.5)"/><circle cx="15.7" cy="11.6" r="2.6"/></svg>';
   const X_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
   const SONIDO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
   const MUDO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
   const JUGAR_SVG = '<svg class="ico" aria-hidden="true"><use href="#i-jugar"/></svg>'; // (solo en el Recreo: el ícono es de su página)
-  // los símbolos de salta y reversa (en las cartas)
-  const SIMBOLO = {
-    s: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M6.8 17.2 17.2 6.8"/></svg>',
-    r: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5h11.5l-3-3M19 14.5H7.5l3 3"/></svg>',
+  // ---------- los dibujos de las cartas (propios) ----------
+  // Cada color es un elemento, así se reconoce también por su forma: rojo, fuego; amarillo, sol; verde, hoja; azul, ola
+  const svg = (d, clase) => `<svg viewBox="0 0 24 24" aria-hidden="true"${clase ? ` class="${clase}"` : ""}>${d}</svg>`;
+  const MOTIVO = {
+    r: '<path d="M12.600 1.500c.7 4.300 6.600 6.700 6.600 13a7.200 7.200 0 0 1-14.400 0c0-3 1.500-4.800 3-6.300.2 1.900.9 2.900 2 3.300-.4-3.900.5-7.400 2.800-10z"/>',
+    a: '<circle cx="12" cy="12" r="5"/><path d="M12 .8l1.900 4.100h-3.800zM12 23.200l-1.900-4.100h3.800zM.8 12l4.100-1.900v3.800zM23.200 12l-4.100 1.900v-3.800zM4.100 4.100l4.200 1.500-2.700 2.700zM19.900 19.900l-4.200-1.500 2.700-2.700zM19.900 4.100l-1.500 4.200-2.700-2.700zM4.100 19.900l1.500-4.200 2.700 2.700z"/>',
+    v: '<path d="M21.500 2.500c1 12.500-5 18.600-13.800 17.400C12 16 15 12.300 17.300 7.500 13.300 11.600 9.700 14.500 5.700 18.300 1.800 10.500 8.500 3 21.500 2.500zM5.700 18.300l-2.600 3.400 2.200.3 2.400-2.100z"/>',
+    z: '<path d="M1 20.500v-4.300c3.300-.2 4-3 4.400-5.600C6.100 6 9.500 3 13.700 3c4 0 7 2.300 8.300 5.600-3.200-1.100-6.800-.3-6.800 3 0 2.600 2.700 4.300 7.800 4.300v4.600z"/>',
   };
+  // las cartas de acción: salta (un brinco) y reversa (media vuelta)
+  const SIMBOLO = {
+    s: svg('<path d="M3.500 17.500C4.500 9 8.500 5.500 12.500 6.500c3 .8 4.700 3.800 5.300 8"/><path d="M13.700 12l4.300 3.500 3-4.700"/><circle cx="3.800" cy="19" r="1"/><path d="M15.500 20h6"/>', "trazo"),
+    r: svg('<path d="M5 13.500V11a4.500 4.500 0 0 1 4.500-4.500H18M14.500 2.800L18.300 6.500l-3.800 3.700M19 10.500V13a4.500 4.500 0 0 1-4.500 4.500H6M9.500 21.200l-3.800-3.700 3.800-3.700"/>', "trazo"),
+  };
+  // el comodín: los cuatro elementos en una flor de cuatro pétalos
+  const COMODIN = `<svg viewBox="0 0 48 48" aria-hidden="true">${[["r", 2, 2, "M23 23H10A8 8 0 0 1 2 15v-5a8 8 0 0 1 8-8h5a8 8 0 0 1 8 8z"], ["a", 25, 2, "M25 23V10a8 8 0 0 1 8-8h5a8 8 0 0 1 8 8v5a8 8 0 0 1-8 8z"],
+    ["z", 2, 25, "M23 25v13a8 8 0 0 1-8 8h-5a8 8 0 0 1-8-8v-5a8 8 0 0 1 8-8z"], ["v", 25, 25, "M25 25h13a8 8 0 0 1 8 8v5a8 8 0 0 1-8 8h-5a8 8 0 0 1-8-8z"]]
+    .map(([k, x, y, d]) => `<path class="p-${k}" d="${d}"/><g transform="translate(${x + 4} ${y + 4}) scale(.54)" fill="#fff" fill-opacity=".92">${MOTIVO[k]}</g>`).join("")}</svg>`;
+  // el estallido de los momentos grandes
+  const ESTALLIDO = `<svg viewBox="-60 -60 120 120" aria-hidden="true"><path d="${Array.from({ length: 28 }, (_, i) => { const r = i % 2 ? 41 : 50 + ((i * 7) % 9), a = (i / 28) * Math.PI * 2; return `${i ? "L" : "M"}${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`; }).join("")}z"/></svg>`;
 
   let ctx = null;            // lo que pasa la app: app, sb, prueba, yo, rivales, enlace, toast, lluvia, vibrar, renderAvatares, alCambiar
   let mesas = new Map();     // id de cada rival → { rival, ad (su adaptador), resumen: { activa, historial }, presente, quitar }
@@ -362,7 +376,7 @@
     let b;
     if (ctx.app === "recreo") {
       b = boton(`j-carta tarjeta bn-carta uno-tarjeta${toca ? " toca" : ""}`);
-      const arte = nodo("span", "arte arte-vivo arte-uno sticker"); arte.innerHTML = ICONO; arte.setAttribute("aria-hidden", "true");
+      const arte = nodo("span", "arte arte-vivo arte-uno sticker"); arte.append(abanicoDeMuestra(["r7", "x", "z3"], "icono", 16)); arte.setAttribute("aria-hidden", "true");
       const info = nodo("span", "j-info"), nombre = nodo("strong", "j-nombre", "UNO ");
       nombre.append(vivo);
       info.append(nombre, nodo("small", "j-lema", lema));
@@ -376,7 +390,7 @@
       b.append(arte, info, marcas);
     } else {
       b = boton(`j-carta bn-carta uno-tarjeta${toca ? " toca" : ""}`);
-      const ico = nodo("span", "j-icono"); ico.innerHTML = ICONO;
+      const ico = nodo("span", "j-icono"); ico.append(abanicoDeMuestra(["r7", "x", "z3"], "icono", 16));
       const info = nodo("span", "j-info"), nombre = nodo("strong", "j-nombre", "UNO ");
       nombre.append(vivo);
       info.append(nombre, nodo("small", "j-lema", lema));
@@ -445,7 +459,15 @@
     V.cuerpo = nodo("div", "bn-cuerpo");
     V.capa = nodo("div", "uno-capa"); // para elegir el color de un comodín
     V.voz = nodo("p", "sr"); V.voz.setAttribute("aria-live", "polite"); // lo importante, para el lector de pantalla
-    marco.append(barra, V.cuerpo, V.capa, V.voz);
+    // La escena: la luz de la mesa (del color que va y de quién es el turno), lo que se dibuja y, encima, lo que vuela.
+    // La luz y los vuelos no se borran al volver a dibujar: por eso pueden cambiar de a poco.
+    V.escena = nodo("div", "uno-escena");
+    V.luz = nodo("div", "uno-luz"); V.luz.setAttribute("aria-hidden", "true");
+    U.COLORES.forEach((k) => V.luz.append(nodo("i", `col-${k}`)));
+    V.luz.append(nodo("b", "de-otro"), nodo("b", "de-mi"));
+    V.vuelo = nodo("div", "uno-vuelo"); V.vuelo.setAttribute("aria-hidden", "true");
+    V.escena.append(V.luz, V.cuerpo, V.capa, V.vuelo);
+    marco.append(barra, V.escena, V.voz);
     raiz.append(marco);
     document.body.append(raiz);
     V.raiz = raiz;
@@ -454,6 +476,8 @@
       e.preventDefault();
       if (E && E.eligiendo) { E.eligiendo = null; pintar(); } else salir();
     });
+    let aviso = 0;
+    window.addEventListener("resize", () => { clearTimeout(aviso); aviso = setTimeout(() => { V.medida = null; if (vistaAbierta() && fase() === "juego") pintar(); }, 120); }); // (la mano se acomoda al ancho)
     pintarSonido();
   }
   function pintarSonido() {
@@ -468,7 +492,8 @@
     return {
       modo, mesaRef: m || null, rival: m ? m.rival : null, mesa: modo === "compu" ? compu : m ? m.ad : null,
       partida: null, mano: [], robada: null, manoRival: null, mensaje: "",
-      eligiendo: null, ocupado: false, arribaEn: 0, turnoEn: 0, nuevas: null, vistas: new Set(),
+      eligiendo: null, ocupado: false, turnoEn: 0, vistas: new Set(),
+      nuevas: null, cae: null, suyas: null, pila: [], desde: null, // lo que está volando (ver «las cartas que vuelan»)
       apuesta: "", revancha: false, error: null, avisadoEn: 0, cola: null,
     };
   }
@@ -491,7 +516,7 @@
     const e = E;
     if (V.raiz.hidden) {
       V.foco = document.activeElement;
-      V.raiz.hidden = false;
+      V.raiz.hidden = false; V.medida = null;
       document.body.classList.add("con-juego");
       fondoInerte(true);
       history.pushState({ uno: true }, ""); // "atrás" en Android cierra la mesa
@@ -500,7 +525,7 @@
     V.raiz.dataset.modo = modo;
     V.titulo.textContent = modo === "compu" ? "UNO · práctica" : "UNO";
     delete V.raiz.dataset.fase;
-    V.capa.innerHTML = "";
+    V.capa.innerHTML = ""; V.vuelo.innerHTML = "";
     if (modo === "vivo" && !m) { pintar(); enfocar(); return; } // «¿Con quién juegas?»
     V.cuerpo.innerHTML = "";
     V.cuerpo.append(nodo("p", "bn-cargando", "Barajando las cartas…"));
@@ -535,6 +560,7 @@
         partida: j, mano: m ? m.cartas : [], robada: m ? m.robada : null, manoRival: rival, error: null,
         eligiendo: misma ? E.eligiendo : null, mensaje: misma ? E.mensaje : "",
       });
+      if (!misma) { E.pila = []; repartir(); }
     } catch (er) {
       if (E !== e) return;
       E.error = "No se pudo abrir la mesa. Revisa tu conexión e intenta de nuevo.";
@@ -554,6 +580,7 @@
     const nuevas = diferencia(m.cartas, E.mano);
     if (nuevas.length && E.mano.length) E.nuevas = { cartas: nuevas, en: Date.now() };
     E.mano = m.cartas; E.robada = m.robada;
+    repartir();
     pintar();
   }
   function salir() {
@@ -566,8 +593,8 @@
     window.VivoSalir.cerrar();
     soltarPresencia();
     V.raiz.hidden = true;
-    V.capa.innerHTML = "";
-    document.body.classList.remove("con-juego");
+    V.capa.innerHTML = ""; V.vuelo.innerHTML = "";
+    document.body.classList.remove("con-juego", "uno-jugando");
     fondoInerte(false);
     E = null;
     todas().forEach(refrescar);
@@ -582,11 +609,16 @@
     return enJuego(E.partida) ? "juego" : "fin";
   }
   const PINTAR = {};
+  // (el tamaño de la mesa se mide una vez, no en cada dibujo: medir obliga al teléfono a acomodar todo antes)
+  const medida = () => V.medida || (V.medida = { w: V.escena.clientWidth, h: V.escena.clientHeight });
   function pintar() {
     if (!vistaAbierta() || E.cola) return; // (cargando: se dibuja al terminar)
     const a = document.activeElement, foco = a && V.raiz.contains(a) ? a.dataset.foco : null;
     const f = fase(), y = V.cuerpo.scrollTop, otraFase = V.raiz.dataset.fase !== f;
     V.raiz.dataset.fase = f;
+    document.body.classList.toggle("uno-jugando", f === "juego"); // (los avisos salen arriba, sin tapar la mano)
+    const enMesa = f === "juego" || f === "fin", h = medida().h;
+    if (enMesa) { V.raiz.dataset.color = E.partida.color; V.raiz.dataset.turno = f === "fin" ? "" : E.partida.turno === yo() ? "mi" : "otro"; V.raiz.dataset.alto = h < 560 ? "bajo" : h < 700 ? "medio" : "alto"; }
     V.cuerpo.innerHTML = ""; V.capa.innerHTML = "";
     if (E.modo === "compu") avisoDesdeCompu();
     PINTAR[f]();
@@ -594,6 +626,7 @@
     V.cuerpo.scrollTop = otraFase ? 0 : y;
     if (ctx.renderAvatares) ctx.renderAvatares();
     if (foco) { const n = V.raiz.querySelector(`[data-foco="${foco}"]`); if (n) n.focus({ preventScroll: true }); }
+    if (f === "juego") lanzarVuelos();
   }
   PINTAR.error = () => {
     V.cuerpo.append(nodo("p", "bn-texto", E.error), principal("Intentar de nuevo", () => { E.error = null; recargar(); }, "reintentar"));
@@ -603,7 +636,7 @@
     const c = V.cuerpo, mias = todas().filter((m) => enJuego(m.resumen.activa)).sort((a, b) => estado(b).nivel - estado(a).nivel), resto = todas().filter((m) => mias.indexOf(m) < 0);
     const propias = resto.filter((m) => m.rival.grupo !== "otros"), otros = resto.filter((m) => m.rival.grupo === "otros");
     c.append(nodo("p", "jv-ojo", "En vivo · cada uno en su teléfono"));
-    c.append(nodo("h3", "jv-h", "¿Con quién juegas? 🃏"));
+    c.append(abanicoDeMuestra(["r7", "ad", "x", "vr", "z3"], "muestra", 9), nodo("h3", "jv-h", "¿Con quién juegas?"));
     const fila = (m) => {
       const e = estado(m), b = boton(`bn-persona${e.nivel === 3 ? " toca" : ""}${m.presente ? " en-linea" : ""}`, null, () => elegir(m.rival.id), `persona-${m.rival.id}`);
       const txt = nodo("span", "bn-persona-txt"), marcador = marcadorDe(m);
@@ -689,41 +722,154 @@
   function principal(texto, fn, foco) { return boton(CL().principal, texto, fn, foco); }
 
   // ---------- una carta ----------
-  // c: la carta ("r7", "zs", "x4"…); tam: "grande" (el pozo), "chica" (la mano del otro al final) o nada (tu mano)
+  // c: la carta ("r7", "zs", "x4"…); tam: "grande" (el pozo), "chica" (la mano del otro al final), "mini" o nada (tu mano).
+  // Todo se mide en em (1em = el ancho de la carta), así una carta es igual de nítida en cualquier tamaño
   function dibujoCarta(c, tam, esBoton) {
-    const comodin = esComodin(c), v = U.valorDe(c);
-    const el = nodo(esBoton ? "button" : "span", `uno-c c-${comodin ? "x" : c[0]}${tam ? ` ${tam}` : ""}`);
+    const comodin = esComodin(c), v = U.valorDe(c), k = comodin ? "x" : c[0];
+    const el = nodo(esBoton ? "button" : "span", `uno-c c-${k}${tam ? ` ${tam}` : ""}`);
     if (esBoton) el.type = "button";
     const texto = c === "x4" ? "+4" : v === "d" ? "+2" : comodin ? "" : v;
-    const esquina = (abajo) => {
-      const e = nodo("span", `uno-esq${abajo ? " abajo" : ""}`);
-      if (!comodin && SIMBOLO[v]) e.innerHTML = SIMBOLO[v]; else e.textContent = c === "x" ? "✦" : texto;
-      e.setAttribute("aria-hidden", "true");
-      return e;
-    };
-    const sello = nodo("span", `uno-sello${comodin ? " rueda" : ""}${v === "6" || v === "9" ? " subraya" : ""}`);
-    sello.setAttribute("aria-hidden", "true");
-    if (c === "x4") sello.append(nodo("b", null, "+4"));
-    else if (!comodin && SIMBOLO[v]) sello.innerHTML = SIMBOLO[v];
-    else if (!comodin) sello.textContent = texto;
-    el.append(esquina(false), sello, esquina(true));
+    const cara = nodo("span", "uno-cara"); cara.setAttribute("aria-hidden", "true");
+    const fondo = nodo("span", "uno-fondo"); fondo.innerHTML = comodin ? COMODIN : svg(MOTIVO[k]);
+    cara.append(fondo);
+    if (!comodin && SIMBOLO[v]) { const s = nodo("span", "uno-num dibujo"); s.innerHTML = SIMBOLO[v]; cara.append(s); }
+    else if (texto) cara.append(nodo("span", `uno-num${texto.length > 1 ? " doble" : ""}${v === "6" || v === "9" ? " subraya" : ""}`, texto));
+    ["", " abajo"].forEach((donde) => {
+      const e = nodo("span", `uno-esq${donde}`), b = nodo("b");
+      if (!comodin && SIMBOLO[v]) b.innerHTML = SIMBOLO[v]; else b.textContent = c === "x" ? "✦" : texto;
+      e.append(b);
+      if (!comodin) e.insertAdjacentHTML("beforeend", svg(MOTIVO[k]));
+      cara.append(e);
+    });
+    el.append(cara);
     el.setAttribute("aria-label", nombreCarta(c));
     return el;
   }
-  function dorso(tam) { const d = nodo("span", `uno-c uno-dorso${tam ? ` ${tam}` : ""}`); d.setAttribute("aria-hidden", "true"); return d; }
+  function dorso(tam) {
+    const d = nodo("span", `uno-c uno-dorso${tam ? ` ${tam}` : ""}`), cara = nodo("span", "uno-cara");
+    cara.append(nodo("i", "uno-panel")); d.append(cara); d.setAttribute("aria-hidden", "true");
+    return d;
+  }
+  // Un abanico de adorno (para retar y en la tarjeta de la sala)
+  function abanicoDeMuestra(cartas, tam, abre) {
+    const d = nodo("span", "uno-muestra"); d.setAttribute("aria-hidden", "true");
+    cartas.forEach((c, i) => { const x = dibujoCarta(c, tam), k = i - (cartas.length - 1) / 2; x.style.setProperty("--g", `${k * abre}deg`); x.style.setProperty("--y", `${(k * k * abre * 0.008).toFixed(3)}em`); x.style.setProperty("--d", `${i * 70}ms`); d.append(x); });
+    return d;
+  }
+
+  // ---------- las cartas que vuelan ----------
+  // Una copia de la carta viaja por encima de la mesa (V.vuelo) y la de verdad aparece cuando llega. Lo que falta se
+  // calcula con la hora, así la pantalla se puede volver a dibujar en medio de un vuelo. Sin «animate» (navegador muy
+  // viejo) o con «menos movimiento», no vuela nada y las cartas aparecen en su lugar.
+  const VUELO = 430, ENTRE = 85;
+  const vuelan = () => !poco() && !!V.vuelo.animate;
+  function donde(el) {
+    if (!el) return null;
+    const r = el.getBoundingClientRect(), b = V.vuelo.getBoundingClientRect(), c = el.classList.contains("uno-c") ? el : el.querySelector(".uno-c") || el;
+    return { x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top, w: c.offsetWidth };
+  }
+  // carta null: boca abajo todo el camino; op: { voltea, espera, ms, de: grados al salir, a: grados al llegar }
+  function volar(carta, de, a, op) {
+    if (!de || !a || !vuelan()) return { fin: Promise.resolve(), quitar() {} };
+    const x = nodo("div", "uno-volando"), ms = op.ms || VUELO, e0 = de.w / a.w, dx = de.x - a.x, dy = de.y - a.y;
+    x.style.left = `${a.x}px`; x.style.top = `${a.y}px`; x.style.fontSize = `${a.w}px`;
+    const doble = nodo("div", "uno-doble"); x.append(doble);
+    if (!carta || op.voltea) doble.append(dorso("vuela"));
+    if (carta) { const c = dibujoCarta(carta, "vuela"); if (op.voltea) c.classList.add("detras"); doble.append(c); }
+    V.vuelo.append(x);
+    const T = (px, py, g, s) => `translate(-50%,-50%) translate(${px.toFixed(1)}px,${py.toFixed(1)}px) rotate(${g}deg) scale(${s.toFixed(3)})`;
+    const g0 = op.de || 0, g1 = op.a || 0, modo = { duration: ms, delay: op.espera || 0, fill: "both", easing: "cubic-bezier(.3,.7,.25,1)" };
+    const an = x.animate([{ transform: T(dx, dy, g0, e0) }, { transform: T(dx * 0.4, dy * 0.4 - 26, (g0 + g1) / 2 + 5, Math.max(e0, 1) * 1.1), offset: 0.55 }, { transform: T(0, 0, g1, 1) }], modo);
+    if (op.voltea) doble.animate([{ transform: "rotateY(0deg)" }, { transform: "rotateY(180deg)" }], Object.assign({}, modo, { duration: ms * 0.8, easing: "ease-in-out" }));
+    const fin = new Promise((ok) => { an.onfinish = ok; an.oncancel = ok; setTimeout(ok, ms + (op.espera || 0) + 200); }); // (con la app en segundo plano las animaciones no avisan)
+    return { fin, quitar: () => x.remove() };
+  }
+  // La carta de verdad espera escondida a que llegue su copia
+  function esconder(el, hasta) {
+    const falta = hasta - Date.now();
+    if (falta <= 0 || !vuelan()) return;
+    el.classList.add("en-camino"); el.style.setProperty("--t", `${falta}ms`);
+  }
+  // Al empezar una mano, se reparte (una vez por partida y por teléfono)
+  const CLAVE_REPARTIDA = "uno-repartida";
+  function repartir() {
+    const j = E.partida;
+    if (!enJuego(j) || j.jugadas > 0 || !E.mano.length || leer(CLAVE_REPARTIDA) === j.id) return;
+    anotar(CLAVE_REPARTIDA, j.id);
+    const en = Date.now(), n = E.mano.length;
+    E.nuevas = { cartas: U.ordenar(E.mano), en, reparto: true };
+    E.suyas = { n: cuantasDe(j, rivalDe(j)), en: en + ENTRE / 2 };
+    E.cae = { carta: j.arriba, de: "mazo", en: en + n * ENTRE + 250 };
+    if (vuelan()) for (let i = 0; i < n * 2; i++) tono(700 + (i % 2) * 90, 0.04, "triangle", 0.018, 420, i * ENTRE / 2000);
+  }
+  // Después de dibujar: salen los vuelos que faltan (cada uno, una sola vez)
+  function lanzarVuelos() {
+    if (!vuelan()) return;
+    const mazo = donde(V.cuerpo.querySelector(".uno-mazo")), pozo = V.cuerpo.querySelector(".uno-pozo .arriba"), espera = (t) => Math.max(0, t - Date.now());
+    const sale = (carta, de, a, op) => { const v = volar(carta, de, a, op); v.fin.then(v.quitar); };
+    const N = E.nuevas, C = E.cae, S = E.suyas;
+    if (N && !N.salio) {
+      N.salio = true;
+      if (Date.now() - N.en < 900) Array.from(V.cuerpo.querySelectorAll(".uno-mano .nueva")).forEach((el) => sale(N.cartas[+el.dataset.k], mazo, donde(el), { voltea: true, espera: espera(N.en + el.dataset.k * ENTRE), a: parseFloat(el.style.getPropertyValue("--g")) || 0 }));
+    }
+    if (S && !S.salio) {
+      S.salio = true;
+      if (Date.now() - S.en < 900) Array.from(V.cuerpo.querySelectorAll(".uno-abanico .suya")).forEach((el, i) => sale(null, mazo, donde(el), { espera: espera(S.en + i * ENTRE), a: parseFloat(el.style.getPropertyValue("--g")) || 0 }));
+    }
+    if (C && !C.salio) {
+      C.salio = true;
+      const fuente = C.de === "mazo" ? mazo : donde(V.cuerpo.querySelector(".uno-abanico .uno-c:last-of-type") || V.cuerpo.querySelector(".uno-rival"));
+      if (Date.now() - C.en < 900 && pozo) sale(C.carta, fuente, donde(pozo), { voltea: true, espera: espera(C.en), de: C.de === "mazo" ? 0 : 170, a: parseFloat(pozo.style.getPropertyValue("--g")) || 0 });
+    }
+  }
+  // Un momento grande en medio de la mesa: "+4", "¡UNO!"…; k: el color del estallido
+  function gritar(texto, k, chico) {
+    if (!vistaAbierta() || !vuelan()) return;
+    const x = nodo("div", `uno-estallido col-${k}${chico ? " chico" : texto.length > 5 ? " largo" : ""}`); x.innerHTML = ESTALLIDO; x.append(nodo("b", null, texto));
+    V.vuelo.append(x);
+    const T = (s, g) => `translate(-50%,-50%) scale(${s}) rotate(${g}deg)`;
+    x.animate([{ transform: T(0.2, -24), opacity: 0 }, { transform: T(1.18, 5), opacity: 1, offset: 0.2 }, { transform: T(1, -4), opacity: 1, offset: 0.34 }, { transform: T(1.04, -3), opacity: 1, offset: 0.78 }, { transform: T(1.3, 0), opacity: 0 }],
+      { duration: 1250, easing: "ease-out", fill: "both" });
+    setTimeout(() => x.remove(), 1300);
+    if (!chico) V.escena.animate([0, -7, 6, -4, 3, 0].map((m) => ({ transform: `translateX(${m}px)` })), { duration: 380 });
+  }
+  // El color nuevo se derrama desde la carta de arriba
+  function derramar(k) {
+    const p = donde(V.cuerpo.querySelector(".uno-pozo"));
+    if (!p || !vuelan()) return;
+    const x = nodo("span", `uno-onda col-${k}`); x.style.left = `${p.x}px`; x.style.top = `${p.y}px`; V.luz.append(x);
+    x.animate([{ transform: "translate(-50%,-50%) scale(.1)", opacity: 0.95 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }], { duration: 850, easing: "cubic-bezier(.2,.6,.3,1)", fill: "both" });
+    setTimeout(() => x.remove(), 900);
+  }
+  // Quien gana la mano: sus cartas salen volando
+  function festejar() {
+    if (!vuelan()) return;
+    const w = V.vuelo.clientWidth, h = V.vuelo.clientHeight, l = ["r7", "a3", "v9", "z1", "x", "rd", "as", "vr", "z5", "x4", "a0", "v2"];
+    l.forEach((c, i) => {
+      const x = nodo("div", "uno-volando"); x.style.left = `${w / 2}px`; x.style.top = `${h * 0.3}px`; x.style.fontSize = "46px"; x.append(dibujoCarta(c, "vuela")); V.vuelo.append(x);
+      const a = (i / l.length) * Math.PI * 2, px = Math.cos(a) * w * 0.62, py = Math.sin(a) * h * 0.24 - h * 0.08, g = (i % 2 ? 1 : -1) * (160 + i * 24);
+      x.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 1 }, { transform: `translate(-50%,-50%) translate(${px}px,${py}px) rotate(${g}deg) scale(1)`, opacity: 1, offset: 0.42 }, { transform: `translate(-50%,-50%) translate(${px * 1.25}px,${h * 0.85}px) rotate(${g * 1.8}deg) scale(.9)`, opacity: 0 }],
+        { duration: 1900 + i * 40, easing: "cubic-bezier(.2,.6,.5,1)", fill: "both" });
+      setTimeout(() => x.remove(), 2450);
+    });
+  }
 
   // ---------- 1 · retar ----------
   PINTAR.reto = () => {
     const c = V.cuerpo, o = E.rival.nombre, m = E.mesaRef;
     c.append(nodo("p", "jv-ojo", E.revancha ? "¿Otra?" : "En vivo · cada uno en su teléfono"));
-    c.append(nodo("h3", "jv-h", E.revancha ? `La revancha con ${o} 🃏` : `Reta a ${o} a un UNO 🃏`));
+    c.append(abanicoDeMuestra(["r7", "ad", "x4", "vr", "z3"], "muestra", 11));
+    c.append(nodo("h3", "jv-h", E.revancha ? `La revancha con ${o}` : `Reta a ${o} a un UNO`));
     if (!E.revancha) {
       const reglas = nodo("ul", "uno-reglas");
-      ["Siete cartas para cada uno. Juega una del mismo color o número que la de arriba, o un comodín.",
-        "Salta y reversa te dejan jugar otra vez; con +2 y +4 el otro roba y tú sigues.",
-        "Si no tienes ninguna que sirva, robas una.",
-        "Cuando te quede una, ¡di UNO! Si te pillan sin decirlo, robas dos.",
-        "Gana quien se quede sin cartas, y se lleva los puntos de lo que le quedó al otro."].forEach((t) => reglas.append(nodo("li", null, t)));
+      [[["r7", "r2"], "Siete cartas para cada uno. Juega una del mismo color o número que la de arriba."],
+        [["x"], "El comodín va siempre, y tú eliges el color."],
+        [["vs", "ar"], "Salta y reversa: juegas otra vez."],
+        [["zd", "x4"], "+2 y +4: el otro roba y tú sigues."],
+        [["v1"], "Cuando te quede una, ¡di UNO! Si te pillan sin decirlo, robas dos."]].forEach(([cartas, texto]) => {
+        const li = nodo("li"), d = nodo("span", "uno-regla"); cartas.forEach((x) => d.append(dibujoCarta(x, "nota"))); d.setAttribute("aria-hidden", "true");
+        li.append(d, nodo("span", null, texto)); reglas.append(li);
+      });
       c.append(reglas);
     }
     if (m.presente) c.append(nodo("p", "bn-presente", `🟢 ${o} está mirando la mesa ahora`));
@@ -775,48 +921,62 @@
     const c = V.cuerpo, j = E.partida, o = nombreOtro(), mia = j.turno === yo(), nOtro = cuantasDe(j, rivalDe(j));
     const presente = E.modo === "vivo" && E.mesaRef.presente;
     barraPartida();
-    // el otro: cuántas cartas tiene (boca abajo) y si dijo "¡UNO!"
-    const rival = nodo("div", "uno-rival");
-    rival.append(lado(E.modo === "compu" ? null : E.rival, mayus(o), nOtro, !mia, presente, j.uno_dicho.indexOf(rivalDe(j)) >= 0));
-    const abanico = nodo("div", "uno-abanico");
+    // el otro: su abanico boca abajo, cuántas le quedan y si dijo "¡UNO!"
+    const rival = nodo("div", `uno-rival${mia ? "" : " juega"}`);
+    const abanico = nodo("div", "uno-abanico"), ve = Math.min(nOtro, 11), S = E.suyas;
     abanico.setAttribute("aria-hidden", "true");
-    for (let i = 0; i < Math.min(nOtro, 14); i++) abanico.append(dorso("mini"));
-    if (nOtro > 14) abanico.append(nodo("span", "uno-mas", `+${nOtro - 14}`));
-    rival.append(abanico);
+    for (let i = 0; i < ve; i++) {
+      const d = dorso("mini"), k = i - (ve - 1) / 2;
+      d.style.setProperty("--g", `${(-k * Math.min(6, 30 / ve)).toFixed(1)}deg`); d.style.setProperty("--y", `${(((ve - 1) * (ve - 1) / 4 - k * k) * 1.3 / ve).toFixed(1)}px`);
+      if (i && ve > 7) d.style.marginLeft = "-.55em";
+      const q = S ? i - (ve - Math.min(S.n, ve)) : -1; // las que le están llegando son las últimas
+      if (q >= 0) { const llega = S.en + q * ENTRE + VUELO; if (llega > Date.now()) { d.classList.add("suya"); esconder(d, llega); } }
+      abanico.append(d);
+    }
+    rival.append(abanico, lado(E.modo === "compu" ? null : E.rival, mayus(o), nOtro, !mia, presente, j.uno_dicho.indexOf(rivalDe(j)) >= 0));
     c.append(rival);
     if (j.uno_pendiente === rivalDe(j)) c.append(boton(`${CL().principal} uno-pillar`, `¡${mayus(o)} no dijo UNO! Pillar 👉`, () => accion("pillar"), "pillar"));
-    // la mesa: el mazo (tócalo para robar) y la de arriba, con el color que va
-    const mesa = nodo("div", "uno-mesa");
-    const mazo = boton("uno-mazo", null, () => robar(), "mazo");
-    mazo.append(dorso("grande"), nodo("span", "uno-cuenta", String(j.mazo)));
-    mazo.disabled = !puedeRobar();
-    mazo.setAttribute("aria-label", `Mazo: quedan ${j.mazo}.${puedeRobar() ? " Tócalo para robar una." : ""}`);
+    // la mesa: el mazo (tócalo para robar), la de arriba sobre las anteriores y lo que se puede gritar
+    const mesa = nodo("div", "uno-mesa"), roba = puedeRobar();
+    const mazo = boton(`uno-mazo alto-${j.mazo > 60 ? 4 : j.mazo > 30 ? 3 : j.mazo > 8 ? 2 : 1}${roba && !E.mano.some(puedeJugar) ? " llama" : ""}`, null, () => robar(), "mazo");
+    mazo.append(dorso("grande"), nodo("span", "uno-placa", roba ? "Robar" : `Quedan ${j.mazo}`));
+    mazo.disabled = !roba;
+    mazo.setAttribute("aria-label", `Mazo: quedan ${j.mazo}.${roba ? " Tócalo para robar una." : ""}`);
     const pozo = nodo("div", `uno-pozo col-${j.color}`);
-    const arriba = dibujoCarta(j.arriba, "grande");
-    reciente(arriba, E.arribaEn, 600, "llega");
-    pozo.append(arriba);
+    E.pila.slice(-3).forEach((p) => { const x = dibujoCarta(p.c, "grande"); x.setAttribute("aria-hidden", "true"); x.style.setProperty("--g", `${p.g}deg`); pozo.append(x); });
+    const arriba = dibujoCarta(j.arriba, "grande"); arriba.classList.add("arriba");
+    arriba.style.setProperty("--g", `${giroDe(j)}deg`);
+    if (E.cae) esconder(arriba, E.cae.en + VUELO);
+    const va = nodo("span", `uno-placa va col-${j.color}`); va.innerHTML = svg(MOTIVO[j.color]); va.append(nodo("span", null, `Va el ${NOMBRE_COLOR[j.color]}`));
+    pozo.append(arriba, va);
     mesa.append(mazo, pozo);
+    // «¡UNO!» está siempre en la mesa y se enciende cuando hay que decirlo; «Pasar», solo con la robada en la mano
+    const botones = nodo("div", "uno-botones"), pasa = mia && j.robo === yo(), dice = puedeDecirUno();
+    if (dice || !pasa) {
+      const g = boton("uno-grito", null, () => accion("decir"), "uno");
+      g.append(nodo("b", null, "¡UNO!"), nodo("small", null, "Dilo"));
+      g.disabled = !dice;
+      botones.append(g);
+    }
+    if (pasa) botones.append(boton("uno-pasar", "Pasar", () => accion("pasar"), "pasar"));
+    mesa.append(botones);
     c.append(mesa);
-    c.append(nodo("p", `uno-color col-${j.color}`, `Va el ${NOMBRE_COLOR[j.color]}`));
-    const turno = nodo("p", `bn-turno${mia ? " mio" : ""}`, mia ? "¡Te toca! 🃏" : `Le toca a ${o}…`);
+    const aviso = nodo("div", `uno-aviso${mia ? " mio" : ""}`), turno = nodo("b", "uno-turno", mia ? "¡Te toca!" : `Le toca a ${o}`);
     if (mia) reciente(turno, E.turnoEn, 700, "pop");
-    c.append(turno);
+    aviso.append(turno, nodo("span", "bn-mensaje", E.mensaje || (mia ? (E.mano.some(puedeJugar) ? "Las que suben se pueden jugar." : "No tienes ninguna que sirva: roba una.") : `${mayus(o)} está pensando…`)));
+    c.append(aviso);
     if (!mia && E.modo === "vivo" && !presente) {
       const fuera = nodo("div", "bn-fuera");
       fuera.append(nodo("span", null, `${mayus(o)} no tiene la mesa abierta.`), botonAvisar("🔔 Avisarle que le toca"));
       c.append(fuera);
     }
-    c.append(nodo("p", "bn-mensaje", E.mensaje || (mia ? "Toca una carta que sirva o roba del mazo." : `${mayus(o)} está pensando…`)));
-    const acciones = nodo("div", "uno-acciones");
-    if (puedeDecirUno()) acciones.append(boton(`${CL().principal} uno-grito`, "¡UNO! 📣", () => accion("decir"), "uno"));
-    if (mia && j.robo === yo()) acciones.append(boton(CL().chico, "Pasar ➜", () => accion("pasar"), "pasar"));
-    else if (mia) { const r = boton(CL().chico, "Robar una", () => robar(), "robar"); r.disabled = !puedeRobar(); acciones.append(r); }
-    if (acciones.childNodes.length) c.append(acciones);
     c.append(manoDibujada());
     if (j.apuesta && E.modo === "vivo") c.append(nodo("p", "bn-nota", `Se juegan: «${j.apuesta}»`));
     if (E.modo === "compu") c.append(boton(CL().enlace, "Rendirme 🏳️", () => rendirse(), "rendirse"));
     else if (j.jugadas === 0) c.append(boton(CL().enlace, j.creado_por === yo() ? "Cancelar el reto" : "Rechazar el reto", () => abrirSalir(E.mesaRef, "cancelar"), "cancelar"));
   };
+  // Cada carta del pozo cae un poco chueca, siempre igual para la misma jugada
+  const giroDe = (j) => ((j.jugadas * 37) % 17) - 8;
   function lado(persona, nombre, n, leToca, enLinea, dijoUno) {
     const s = nodo("div", `bn-lado${leToca ? " toca" : ""}${enLinea ? " en-linea" : ""}`);
     const t = nodo("span", "bn-lado-txt");
@@ -825,26 +985,43 @@
     if (enLinea) s.title = "Tiene la mesa abierta";
     return s;
   }
+  // La mano en abanico: las cartas se montan lo justo para caber (se ve siempre la esquina, que se puede tocar) y, si
+  // son muchas, van en dos o tres filas
   function manoDibujada() {
-    const j = E.partida, mia = enJuego(j) && j.turno === yo() && !E.ocupado;
+    const j = E.partida, mia = enJuego(j) && j.turno === yo() && !E.ocupado, n = E.mano.length, alto = V.raiz.dataset.alto;
     const caja = nodo("div", `uno-mano${mia ? " mi-turno" : ""}`);
     caja.setAttribute("role", "group");
-    caja.setAttribute("aria-label", `Tus cartas (${E.mano.length})`);
-    const nuevas = E.nuevas && Date.now() - E.nuevas.en < 1200 ? E.nuevas.cartas.slice() : [];
-    let robadaMarcada = false;
+    caja.setAttribute("aria-label", `Tus cartas (${n})`);
+    const ancho = Math.min(medida().w || 340, 480) - 26, seno = (g) => Math.sin(g * Math.PI / 180);
+    // las de las puntas van giradas hasta 9°, y giradas ocupan un poco más
+    const cabe = (w) => ancho - w - 2 * 1.8 * w * seno(9);
+    let w = alto === "bajo" ? 58 : alto === "medio" ? 70 : 84, filas = 1;
+    for (;;) { filas = Math.ceil(n / (Math.floor(cabe(w) / 27) + 1)); if (filas <= 2 || w <= 46) break; w -= 6; }
+    if (filas > 1 && alto !== "alto") w = Math.min(w, alto === "bajo" ? 48 : 64); // (dos filas en un teléfono bajo)
+    const porFila = Math.ceil(n / Math.max(1, filas)), paso = porFila > 1 ? Math.min(w * 0.8, cabe(w) / (porFila - 1)) : w, abre = Math.min(4, 18 / Math.max(1, porFila - 1));
+    const baja = (k) => Math.abs(k) * paso * seno(Math.abs(k) * abre) / 2;
+    caja.style.setProperty("--w", `${w}px`); caja.style.setProperty("--monta", `${(paso - w).toFixed(1)}px`);
+    caja.style.paddingBottom = `${Math.ceil(baja((porFila - 1) / 2) + w * 0.5 * seno(abre * (porFila - 1) / 2)) + 4}px`;
+    const nuevas = E.nuevas && Date.now() - E.nuevas.en < 2600 ? E.nuevas.cartas.map((x) => x) : [];
+    let robadaMarcada = false, fila = null;
     U.ordenar(E.mano).forEach((c, i) => {
+      const enFila = i % porFila;
+      if (!enFila) { fila = nodo("div", "uno-fila"); caja.append(fila); }
+      const van = Math.min(porFila, n - (i - enFila)), k = enFila - (van - 1) / 2;
       const b = dibujoCarta(c, null, true), puede = mia && puedeJugar(c);
+      b.style.setProperty("--g", `${(k * abre).toFixed(2)}deg`); b.style.setProperty("--y", `${baja(k).toFixed(1)}px`);
       b.dataset.foco = `carta-${i}`;
       if (puede) b.classList.add("puede"); else if (mia) b.setAttribute("aria-disabled", "true");
-      const k = nuevas.indexOf(c);
-      if (k >= 0) { nuevas.splice(k, 1); reciente(b, E.nuevas.en, 1200, "nueva"); }
+      const q = nuevas.indexOf(c);
+      if (q >= 0) { nuevas[q] = null; b.classList.add("nueva"); b.dataset.k = q; esconder(b, E.nuevas.en + q * ENTRE + VUELO); }
       if (j.robo === yo() && c === E.robada && !robadaMarcada) { b.classList.add("robada"); robadaMarcada = true; }
-      b.addEventListener("click", () => tocarCarta(c));
-      caja.append(b);
+      if (E.jugando === c && E.ocupado && !fila.dataset.sale) { fila.dataset.sale = 1; b.style.visibility = "hidden"; } // (la que estoy jugando ya va volando)
+      b.addEventListener("click", () => tocarCarta(c, b));
+      fila.append(b);
     });
     return caja;
   }
-  function tocarCarta(c) {
+  function tocarCarta(c, el) {
     const j = E.partida;
     if (!enJuego(j) || E.ocupado) return;
     if (j.turno !== yo()) { toast(`Espera tu turno: le toca a ${nombreOtro()}`); return; }
@@ -852,8 +1029,10 @@
       toast(j.robo === yo() ? "Ahora solo puedes jugar la que robaste (o pasar)"
         : `Esa no sirve: tiene que ser ${NOMBRE_COLOR[j.color]}${esComodin(j.arriba) ? "" : ` o un ${valorTexto(j.arriba)}`}, o un comodín`);
       vibrar(30);
+      if (el && vuelan()) { const q = el.style.transform || getComputedStyle(el).transform, m = q === "none" ? "" : q; el.animate([0, -6, 6, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px) ${m}` })), { duration: 320 }); }
       return;
     }
+    E.desde = donde(el);
     if (esComodin(c)) { E.eligiendo = c; SON.color(); pintar(); return; }
     jugar(c, null);
   }
@@ -866,7 +1045,8 @@
     const sugerido = U.elegirColor(E.mano.filter((x) => x !== E.eligiendo));
     const colores = nodo("div", "uno-colores");
     U.COLORES.forEach((k) => {
-      const b = boton(`col-${k}${k === sugerido ? " sugerido" : ""}`, mayus(NOMBRE_COLOR[k]), () => jugar(E.eligiendo, k), `color-${k}`);
+      const b = boton(`col-${k}${k === sugerido ? " sugerido" : ""}`, null, () => jugar(E.eligiendo, k), `color-${k}`), t = E.mano.filter((x) => x[0] === k).length;
+      b.innerHTML = svg(MOTIVO[k]); b.append(nodo("b", null, mayus(NOMBRE_COLOR[k])), nodo("small", null, t ? `Tienes ${t}` : "No tienes"));
       colores.append(b);
     });
     capa.append(colores, boton(CL().enlace, "Mejor no", () => { E.eligiendo = null; pintar(); }, "no-color"));
@@ -876,12 +1056,16 @@
   async function jugar(c, color) {
     const e = E, j = E.partida;
     if (!enJuego(j) || E.ocupado) return;
-    E.ocupado = true; E.eligiendo = null; SON.carta(); pintar();
+    E.ocupado = true; E.eligiendo = null; E.jugando = c; SON.carta(); pintar();
+    // la carta sale al tiro hacia el pozo y se queda ahí hasta que la base contesta
+    const pozo = V.cuerpo.querySelector(".uno-pozo .arriba"), vuelo = volar(c, E.desde, donde(pozo), { ms: 340, a: giroDe({ jugadas: j.jugadas + 1 }) });
+    E.desde = null;
     let r = null;
-    try { r = await E.mesa.jugar(j.id, c, color); }
-    catch (er) { if (E === e) { E.ocupado = false; toast("No se pudo jugar. Revisa tu conexión."); pintar(); } return; }
+    try { [r] = await Promise.all([E.mesa.jugar(j.id, c, color), vuelo.fin]); }
+    catch (er) { vuelo.quitar(); if (E === e) { E.ocupado = false; E.jugando = null; toast("No se pudo jugar. Revisa tu conexión."); pintar(); } return; }
+    setTimeout(vuelo.quitar, 30);
     if (E !== e) return;
-    E.ocupado = false;
+    E.ocupado = false; E.jugando = null;
     if (!r) { toast("Esa jugada no valió (¿cambió algo en la mesa?)"); recargar(); return; }
     E.mano = r.mano; E.robada = null;
     const o = mayus(nombreOtro()), v = U.valorDe(c);
@@ -891,7 +1075,8 @@
       : v === "d" ? `¡+2! ${o} roba dos y vuelves a jugar 😈`
       : v === "s" || v === "r" ? `¡${mayus(valorTexto(c))}! Vuelves a jugar`
       : r.mano.length === 1 && r.juego.uno_dicho.indexOf(yo()) < 0 ? "Te queda una… 👀" : "";
-    if (c === "x4" || v === "d") { SON.mas(); vibrar(40); }
+    if (c === "x4" || v === "d") { SON.mas(); vibrar(40); gritar(c === "x4" ? "+4" : "+2", color || c[0]); }
+    else if (v === "s" || v === "r") gritar("¡Otra vez!", c[0], true);
     decir(E.mensaje || `Jugaste ${nombreCarta(c)}`);
     ponerPartida(r.juego, true);
   }
@@ -935,6 +1120,7 @@
       return;
     }
     E.mensaje = tipo === "decir" ? "¡UNO! 📣" : `¡Pillado! ${mayus(nombreOtro())} roba dos 😏`;
+    gritar(tipo === "decir" ? "¡UNO!" : "¡Pillado!", j.color);
     if (tipo === "pillar") { SON.pillado(); vibrar([60, 40, 60]); }
     decir(E.mensaje);
     ponerPartida(r, true);
@@ -981,11 +1167,11 @@
         : v === "d" ? `¡${o} jugó un +2! Robas dos 😱`
         : v === "s" || v === "r" ? `${o} jugó ${nombreCarta(d.carta)} y vuelve a jugar`
         : `${o} jugó ${nombreCarta(d.carta)}`;
-      if (d.carta === "x4" || v === "d") { SON.mas(); vibrar([90, 50, 90]); } else SON.carta();
+      if (d.carta === "x4" || v === "d") { SON.mas(); vibrar([90, 50, 90]); setTimeout(() => gritar(d.carta === "x4" ? "+4" : "+2", d.color || d.carta[0]), 260); } else SON.carta();
     } else if (d.tipo === "roba") { E.mensaje = `${o} robó una carta`; SON.robar(); }
     else if (d.tipo === "pasa") E.mensaje = `${o} se quedó la que robó y pasó`;
-    else if (d.tipo === "uno") { E.mensaje = `¡${o} dijo UNO! 📣`; SON.uno(); }
-    else if (d.tipo === "pilla") { E.mensaje = `¡${o} te pilló sin decir UNO! Robas dos 😅`; SON.pillado(); vibrar([100, 50, 100]); }
+    else if (d.tipo === "uno") { E.mensaje = `¡${o} dijo UNO! 📣`; SON.uno(); gritar("¡UNO!", E.partida.color); }
+    else if (d.tipo === "pilla") { E.mensaje = `¡${o} te pilló sin decir UNO! Robas dos 😅`; gritar("¡Pillado!", E.partida.color); SON.pillado(); vibrar([100, 50, 100]); }
     decir(E.mensaje);
     pintar();
   }
@@ -998,7 +1184,7 @@
       // otra partida: un reto nuevo o la revancha reemplaza a la que terminó (nunca a una en curso)
       if (enJuego(antes) || !enJuego(f) || !soyParte(f)) return;
       Object.assign(E, { partida: f, mano: [], robada: null, manoRival: null, mensaje: "", eligiendo: null, revancha: false,
-        arribaEn: Date.now(), turnoEn: f.turno === yo() ? Date.now() : 0, vistas: new Set() });
+        nuevas: null, cae: null, suyas: null, pila: [], turnoEn: f.turno === yo() ? Date.now() : 0, vistas: new Set() });
       if (E.modo === "vivo" && f.creado_por !== yo()) {
         toast(antes ? `🃏 ¡${o} quiere la revancha!` : `🃏 ${o} te retó a un UNO`);
         SON.turno(); vibrar([80, 60, 80]);
@@ -1011,7 +1197,14 @@
     const tf = hora(f.actualizado_en), ta = hora(antes.actualizado_en);
     if (tf && ta && tf < ta) return;
     E.partida = f;
-    if (f.arriba !== antes.arriba || f.jugadas !== antes.jugadas) E.arribaEn = Date.now();
+    const jugo = f.jugadas !== antes.jugadas, suyo = antes.turno !== yo(), ahora = Date.now(); // (de quién era el turno: quien jugó)
+    if (jugo) {
+      E.pila = E.pila.concat({ c: antes.arriba, g: giroDe(antes) }).slice(-3);
+      E.cae = suyo && !propia ? { carta: f.arriba, de: "otro", en: ahora } : null;
+    }
+    const roba = cuantasDe(f, rivalDe(f)) - cuantasDe(antes, rivalDe(antes)) + (jugo && suyo ? 1 : 0);
+    if (roba > 0) E.suyas = { n: roba, en: ahora + (jugo ? 320 : 0) };
+    const otroColor = f.color !== antes.color && enJuego(f);
     if (cuantasDe(f, yo()) !== E.mano.length) cargarMano();
     if (!enJuego(f)) { if (enJuego(antes)) terminar(); else pintar(); return; }
     if (f.turno === yo() && antes.turno !== yo()) {
@@ -1020,6 +1213,7 @@
     }
     if (f.robo !== yo()) E.robada = null;
     pintar();
+    if (otroColor) setTimeout(() => { if (E && E.partida && E.partida.id === f.id && enJuego(E.partida)) derramar(f.color); }, E.cae ? VUELO - 60 : 0);
   }
   async function rendirse() { // (ante la compu; con alguien de verdad es la hoja de «Salir»)
     if (!confirm("¿Te rindes ante la compu?")) return;
@@ -1034,7 +1228,7 @@
     window.VivoSalir.cerrar(); // (terminó con la hoja de «Salir» abierta)
     if (j.estado === "terminada") {
       const gane = j.ganador === yo();
-      if (gane) { SON.gana(); vibrar([60, 40, 60, 40, 220]); if (ctx.lluvia) setTimeout(() => ctx.lluvia(e.modo === "compu" ? "🃏" : "🏆", 16), 500); }
+      if (gane) { setTimeout(() => { if (E === e) festejar(); }, 120); SON.gana(); vibrar([60, 40, 60, 40, 220]); if (ctx.lluvia) setTimeout(() => ctx.lluvia(e.modo === "compu" ? "🃏" : "🏆", 16), 500); }
       else SON.pierde();
       decir(gane ? "¡Ganaste la mano!" : `${mayus(nombreOtro())} ganó la mano`);
     }
@@ -1063,7 +1257,11 @@
     c.append(nodo("p", "jv-ojo", "Fin de la mano"));
     c.append(nodo("h3", "jv-rango", gane ? (conCompu ? "¡Le ganaste a la compu! 🏆" : "¡Ganaste la mano! 🏆") : conCompu ? "Ganó la compu 🤖" : `${mayus(o)} ganó esta vez 😏`));
     if (j.rendido) c.append(nodo("p", "bn-texto", gane ? `${mayus(o)} se rindió 🏳️` : "Te rendiste 🏳️"));
-    if (j.puntos != null && !j.rendido) c.append(nodo("p", "uno-puntos", gane ? `+${j.puntos} puntos para ti` : `+${j.puntos} puntos para ${o}`));
+    if (j.puntos != null && !j.rendido) {
+      const p = nodo("p", `uno-puntos${gane ? " gane" : ""}`);
+      p.innerHTML = ESTALLIDO; p.append(nodo("b", null, `+${j.puntos}`), nodo("span", null, gane ? "puntos para ti" : `puntos para ${o}`));
+      c.append(p);
+    }
     if (j.apuesta && !conCompu) c.append(apuestaVer(gane ? `Ganaste la apuesta: «${j.apuesta}»` : `${mayus(o)} ganó la apuesta: «${j.apuesta}»`, true));
     // lo que le quedó a cada uno
     const resto = (titulo, cartas) => {

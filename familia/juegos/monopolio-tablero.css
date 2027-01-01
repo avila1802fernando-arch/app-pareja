@@ -6,28 +6,40 @@
 .mo-escena{--tinta:#16304a;--hielo:#f1f6f9;--hielo-2:#dfeaf0;--mar:#1e6e8c;--mar-2:#2a93a8;--sol:#ffc54d;--coral:#f2604b;
   --cafe:#8c5a3c;--celeste:#8fd3f0;--rosa:#e5579b;--naranja:#f49b3f;--rojo:#e2453c;--amarillo:#f7cf3d;--verde:#3fa667;--azul:#2f5fc4;
   position:relative;overflow:hidden;border-radius:26px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
-  background:linear-gradient(180deg,#8fd0ea 0%,#c3e7f1 38%,#ffe9c9 70%,#f6cfa6 100%)}
+  background:#c3e7f1}
+/* el cielo: cuatro láminas que se funden según la ronda (data-hora la pone el tablero) */
+.mo-cielo,.mo-cielo i{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}
+.mo-cielo i{opacity:0;transition:opacity 2.400s ease-in-out}
+.mo-cielo .manana{background:linear-gradient(180deg,#9cc9f0 0%,#ffd9d0 44%,#ffe7bd 74%,#f7c99c 100%)}
+.mo-cielo .dia{background:linear-gradient(180deg,#6fc0ea 0%,#b9e6f4 42%,#e9f4e2 72%,#cfe6b8 100%)}
+.mo-cielo .tarde{background:linear-gradient(180deg,#5f6fc0 0%,#c985b8 34%,#ff9d78 62%,#ffcf85 100%)}
+.mo-cielo .noche{background:radial-gradient(1.500px 1.500px at 12% 9%,#fff,rgba(255,255,255,0)),radial-gradient(1.500px 1.500px at 31% 16%,#fff,rgba(255,255,255,0)),radial-gradient(2px 2px at 52% 6%,#fff,rgba(255,255,255,0)),radial-gradient(1.500px 1.500px at 70% 14%,#fff,rgba(255,255,255,0)),radial-gradient(2px 2px at 88% 8%,#fff,rgba(255,255,255,0)),radial-gradient(1.500px 1.500px at 92% 24%,#fff,rgba(255,255,255,0)),radial-gradient(1.500px 1.500px at 7% 27%,#fff,rgba(255,255,255,0)),linear-gradient(180deg,#0d1740 0%,#22306b 42%,#4a4687 72%,#7d5a93 100%)}
+.mo-escena[data-hora="manana"] .manana,.mo-escena[data-hora="dia"] .dia,.mo-escena[data-hora="tarde"] .tarde,.mo-escena[data-hora="noche"] .noche{opacity:1}
+.mo-camara::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#0b1640;opacity:0;pointer-events:none;transition:opacity 2.400s ease-in-out}
+.mo-escena[data-hora="tarde"] .mo-camara::after{opacity:.07}
+.mo-escena[data-hora="noche"] .mo-camara::after{opacity:.12}
 .mo-camara{position:absolute;top:0;right:0;bottom:0;left:0;perspective:820px;perspective-origin:50% 22%}
 .mo-tablero{position:absolute;left:50%;top:50%;transform-style:preserve-3d;will-change:transform;color:var(--tinta);font:600 16px/1 var(--v-num);letter-spacing:0}
 .mo-tablero>*{position:absolute}
 
 /* ---------- el papel ---------- */
+.mo-suelo{top:-70px;right:-70px;bottom:-120px;left:-70px;border-radius:90px;background:radial-gradient(closest-side,rgba(8,20,40,.55) 78%,rgba(8,20,40,0));transform:translateZ(-14px)}
 .mo-papel{top:-26px;right:-26px;bottom:-26px;left:-26px;border-radius:26px;background:#16304a;
-  background:linear-gradient(135deg,#1d3d5c,#122840);box-shadow:inset 0 0 0 3px rgba(255,255,255,.14),0 0 0 7px #0d2034}
+  background:linear-gradient(135deg,#25507a,#122840);box-shadow:inset 0 0 0 2px #0d2034,inset 0 0 0 5px #e9bd5b,inset 0 0 0 6.500px #0d2034,0 0 0 8px #0d2034,0 0 0 10px #e9bd5b}
 .mo-mar{position:absolute;top:134px;right:134px;bottom:134px;left:134px;background:#1f7391;
   background:repeating-linear-gradient(180deg,rgba(255,255,255,.05) 0 3px,rgba(255,255,255,0) 3px 30px),radial-gradient(circle at 50% 50%,#2a93a8,#1e6e8c 72%)}
 
 /* ---------- las casillas ---------- */
 .mo-lado{left:0;pointer-events:none}
 .mo-escena .mo-celda{position:absolute;top:0;height:108px;min-width:0;min-height:0;max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;pointer-events:auto;cursor:pointer;overflow:hidden;
-  display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:#f1f6f9;color:#16304a;outline:1.5px solid #16304a;outline-offset:-.75px;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:#f6fafb;background:linear-gradient(180deg,#fff,#e6eff4);color:#16304a;outline:1.5px solid #16304a;outline-offset:-.75px;
   font-family:var(--v-num);font-weight:600;letter-spacing:0;text-align:center;text-shadow:none;text-transform:none;white-space:normal;opacity:1;filter:none;animation:none;transition:none;touch-action:none}
 .mo-escena .mo-celda:active{transform:none;box-shadow:none}
 .mo-celda b{display:block;padding:5px 2px 0;font-size:12.5px;font-weight:600;line-height:1;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none;transform:scaleY(1.16);transform-origin:50% 0}
 .mo-celda b.largo{font-size:11.2px}
 .mo-celda b.muy{font-size:10px}
 .mo-celda small{display:block;padding:0 1px 5px;font-size:12px;font-weight:600;line-height:1;color:#2d4d6a;transform:scaleY(1.16);transform-origin:50% 100%}
-.mo-franja{flex:none;display:block;width:100%;height:27px;background:var(--g);border-bottom:1.5px solid #16304a;box-shadow:inset 0 3px 0 rgba(255,255,255,.28),inset 0 -4px 0 rgba(0,0,0,.08)}
+.mo-franja{flex:none;display:block;width:100%;height:27px;background:var(--g);border-bottom:1.5px solid #16304a;background-image:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.08) 46%,rgba(0,0,0,.14));box-shadow:inset 0 1.500px 0 rgba(255,255,255,.55)}
 .mo-celda.g-cafe{--g:var(--cafe)}.mo-celda.g-celeste{--g:var(--celeste)}.mo-celda.g-rosa{--g:var(--rosa)}.mo-celda.g-naranja{--g:var(--naranja)}
 .mo-celda.g-rojo{--g:var(--rojo)}.mo-celda.g-amarillo{--g:var(--amarillo)}.mo-celda.g-verde{--g:var(--verde)}.mo-celda.g-azul{--g:var(--azul)}
 .mo-celda.t-calle b{flex:1;padding-top:4px}
@@ -68,8 +80,9 @@
 
 /* ---------- la isla del centro ---------- */
 .mo-paisaje{width:0;height:0;transform-style:preserve-3d;pointer-events:none}
-.mo-disco{position:absolute;width:350px;height:350px;margin:-175px 0 0 -175px;border-radius:50%;background:#bfe3c6;
-  background:radial-gradient(circle at 50% 42%,#cdebc9 0 56%,#a9d8b2 56.500%);border:7px solid #f3e3b8;box-shadow:0 0 0 14px rgba(159,226,222,.55),0 0 0 34px rgba(159,226,222,.22)}
+.mo-disco{position:absolute;width:380px;height:380px;margin:-190px 0 0 -190px;border-radius:50%;background:#bfe3c6;
+  background:radial-gradient(circle at 50% 42%,#cdebc9 0 50%,#a9d8b2 50.500%);box-shadow:0 0 0 7px #f3e3b8,0 0 0 20px rgba(159,226,222,.5),0 0 0 38px rgba(159,226,222,.2)}
+.mo-disco svg{display:block;width:100%;height:100%}
 .mo-mazo{position:absolute;width:56px;height:80px;margin:-40px 0 0 -28px;border-radius:7px;border:2px solid #fff;background:#f49b3f;box-shadow:0 0 0 1px rgba(22,48,74,.5);display:grid;place-items:center}
 .mo-mazo.z-a{background:#f7cf3d}
 .mo-mazo span{display:grid;place-items:center;width:40px;height:54px;border-radius:6px;background:#fff}
@@ -79,12 +92,34 @@
 
 .mo-capa{position:absolute;transform-origin:50% 100%}
 .mo-capa svg{display:block;width:100%;height:100%;overflow:visible}
-.mo-astro{fill:#ffc54d}
+.mo-astro{fill:#ffc54d;transition:fill 2.400s}
+.mo-escena[data-hora="tarde"] .mo-astro{fill:#ff8a4c}.mo-escena[data-hora="noche"] .mo-astro{fill:#fffbe9;stroke:#fff6da;stroke-opacity:.25;stroke-width:9}
+/* de noche se oscurece el paisaje, no las casillas: así brillan las ventanas y los faroles de la calle */
+.mo-mar::after,.mo-disco::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#0b1440;opacity:0;transition:opacity 2.400s ease-in-out}
+.mo-disco::after{border-radius:50%}
+.mo-sombra{fill:#101c4d;opacity:0;transition:opacity 2.400s ease-in-out}
+.mo-faroles{opacity:0;transition:opacity 2.400s ease-in-out}
+.mo-escena[data-hora="tarde"] .mo-mar::after{opacity:.16}.mo-escena[data-hora="noche"] .mo-mar::after{opacity:.5}
+.mo-escena[data-hora="tarde"] .mo-disco::after{opacity:.1}.mo-escena[data-hora="noche"] .mo-disco::after{opacity:.46}
+.mo-escena[data-hora="tarde"] .mo-sombra{opacity:.1}.mo-escena[data-hora="noche"] .mo-sombra{opacity:.5}
+.mo-escena[data-hora="noche"] .mo-faroles{opacity:1}
+.mo-escena[data-hora="noche"] .mo-monte{filter:brightness(.55) saturate(1.15)}
+.mo-disco svg{position:relative;z-index:1}
+.mo-postal .mo-sombra{opacity:.34}
+/* la ciudad */
+.mo-edif.g-cafe{--g:#b07a55}.mo-edif.g-celeste{--g:#8fd3f0}.mo-edif.g-rosa{--g:#e5579b}.mo-edif.g-naranja{--g:#f49b3f}
+.mo-edif.g-rojo{--g:#e2453c}.mo-edif.g-amarillo{--g:#f2c230}.mo-edif.g-verde{--g:#3fa667}.mo-edif.g-azul{--g:#3f72dc}
+.mo-crece{transform-origin:0 0}
+.mo-crece.hipo{opacity:.5}
+.mo-vent{fill:#eaf7ff;transition:fill 2.400s}
+.mo-escena[data-hora="tarde"] .mo-vent{fill:#ffe3a0}.mo-escena[data-hora="noche"] .mo-vent{fill:#ffe98a}
+.mo-crece.hipo .mo-vent{fill:#5b6f80}
+.mo-neon text{font:700 9.500px var(--v-num);letter-spacing:.06em;fill:#fff}
 .mo-nube{fill:#fff}
 .mo-letrero{font:700 39px var(--v-num);letter-spacing:.03em;fill:#f2604b;stroke:#fff;stroke-width:8px;stroke-linejoin:round;paint-order:stroke}
 
 /* ---------- las fichas ---------- */
-.mo-ficha{width:50px;height:60px;margin:-53px 0 0 -25px;transform-origin:50% 53px;pointer-events:none}
+.mo-ficha{width:60px;height:72px;margin:-64px 0 0 -30px;transform-origin:50% 64px;pointer-events:none}
 .mo-ficha[hidden],.mo-sombra[hidden],.mo-dados[hidden]{display:none}
 .mo-figura{position:absolute;top:0;right:0;bottom:0;left:0}
 .mo-figura svg{display:block;width:100%;height:100%;overflow:visible}
@@ -111,19 +146,19 @@
 .mo-dados{width:0;height:0;transform-style:preserve-3d;pointer-events:none}
 .mo-dados.calienta .mo-cara{opacity:.01}
 .mo-dados.calienta .mo-dado-sombra{visibility:hidden}
-.mo-dado{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;transform-style:preserve-3d}
+.mo-dado{position:absolute;left:0;top:0;width:38px;height:38px;margin:-19px 0 0 -19px;transform-style:preserve-3d}
 .mo-cara{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;padding:4px;
-  border-radius:7px;background:#fff;box-shadow:inset 0 0 0 1.5px #cfdde6,inset 0 0 7px rgba(22,48,74,.2)}
-.mo-cara u{width:6.5px;height:6.5px;border-radius:50%;background:#16304a;text-decoration:none}
+  border-radius:9px;background:#fff;background:radial-gradient(circle at 34% 28%,#fff 30%,#e3ecf3 100%);box-shadow:inset 0 0 0 1.5px #c6d5e0,inset 0 0 8px rgba(22,48,74,.22)}
+.mo-cara u{width:7.500px;height:7.500px;border-radius:50%;background:#16304a;background:radial-gradient(circle at 60% 70%,#3a5d80,#0e2237 70%);text-decoration:none}
 .mo-cara u.no{visibility:hidden}
-.mo-cara.uno u:not(.no){width:11px;height:11px;background:#f2604b}
+.mo-cara.uno u:not(.no){width:12.500px;height:12.500px;background:#e8402c;background:radial-gradient(circle at 60% 70%,#ff7b62,#c9301d 72%)}
 .mo-dado-sombra{position:absolute;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(closest-side,rgba(8,22,36,.75),rgba(8,22,36,0))}
 
-/* ---------- de noche: el mismo tablero, con otra luz ---------- */
+/* ---------- con el teléfono en modo oscuro nunca es pleno día: la ciudad va del atardecer a la noche ---------- */
 @media (prefers-color-scheme:dark){
-  .mo-escena{background:linear-gradient(180deg,#0c1530 0%,#1a2850 42%,#3a3c72 72%,#6d4f7e 100%)}
-  .mo-astro{fill:#fff6da}
-  .mo-nube{fill:#5d6c9c}
-  .mo-camara::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(10,18,44,.16);pointer-events:none}
+  .mo-escena{background:#1a2850}
+  .mo-nube{fill:#8d9ac4}
+  .mo-camara::after,.mo-escena[data-hora="tarde"] .mo-camara::after{opacity:.14}
+  .mo-escena[data-hora="noche"] .mo-camara::after{opacity:.2}
 }
-@media (prefers-reduced-motion:reduce){.mo-tablero *{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.mo-tablero *,.mo-cielo i,.mo-camara::after{animation:none!important;transition:none!important}}

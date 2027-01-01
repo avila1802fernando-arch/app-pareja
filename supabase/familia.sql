@@ -1,7 +1,7 @@
--- Recreo · juegos en familia
--- Una app APARTE de Nosotros (carpeta familia/, otra URL) que usa la misma base de datos: Eli, Maritza y Max
--- juegan los mismos cuatro juegos, sin nada romántico, y en el ranking ven también los récords de
--- Fernando y Martina. Pegar completo en Supabase → SQL Editor → Run (o con la CLI: ver familia/README.md).
+-- Recreo · juegos en familia y con amigos
+-- Una app APARTE de Nosotros (carpeta familia/, otra URL) que usa la misma base de datos: Eli, Maritza, Max y, desde
+-- el 2026-12-31, cualquier persona con el link, juegan los mismos cuatro juegos, sin nada romántico, y en el ranking
+-- ven también los récords de Fernando y Martina. Pegar completo en Supabase → SQL Editor → Run (o con la CLI: ver familia/README.md).
 -- Se puede volver a ejecutar: no borra datos. No cambia nada de Nosotros: solo agrega tablas y funciones
 -- nuevas y LEE los récords de `partidas` para armar el ranking.
 
@@ -62,6 +62,54 @@ drop policy if exists "familia: jugar" on public.familia_partidas;
 create policy "familia: jugar" on public.familia_partidas
   for insert with check (usuario_id = auth.uid() and public.es_familia());
 
+-- ========== NOTIFICACIONES ==========
+-- Los teléfonos que pidieron «Avísame cuando me toque» en el Recreo. Van aparte de push_subs (los de Nosotros): así al
+-- Recreo nunca llega un aviso de la otra app. Los usa la función `monopolio`. Cada uno ve y borra solo los suyos.
+create table if not exists public.familia_push (
+  endpoint text primary key,
+  usuario_id uuid not null references auth.users(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  creado_en timestamptz not null default now()
+);
+create index if not exists familia_push_usuario_idx on public.familia_push (usuario_id);
+alter table public.familia_push enable row level security;
+drop policy if exists "familia push: propias" on public.familia_push;
+create policy "familia push: propias" on public.familia_push for select using (usuario_id = auth.uid());
+drop policy if exists "familia push: borrar" on public.familia_push;
+create policy "familia push: borrar" on public.familia_push for delete using (usuario_id = auth.uid());
+revoke insert, update, truncate on public.familia_push from anon, authenticated;
+grant select, delete on public.familia_push to authenticated, service_role; -- (service_role: la función monopolio)
+-- El teléfono queda a nombre de quien lo usa ahora (como guardar_push en Nosotros). Hasta 6 por persona: los más nuevos.
+-- Solo direcciones de los servicios de push de los navegadores: la función no le escribe a cualquier sitio.
+create or replace function public.guardar_push_familia(p_endpoint text, p_p256dh text, p_auth text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.es_familia() or p_endpoint is null or p_p256dh is null or p_auth is null or p_endpoint !~ '^https://([a-z0-9-]+\.)*(googleapis\.com|google\.com|mozilla\.com|windows\.com|apple\.com)/' or length(p_endpoint) > 1000 or length(p_p256dh) > 200 or length(p_auth) > 100 then return; end if;
+  insert into public.familia_push (endpoint, usuario_id, p256dh, auth) values (p_endpoint, auth.uid(), p_p256dh, p_auth)
+  on conflict (endpoint) do update set usuario_id = excluded.usuario_id, p256dh = excluded.p256dh, auth = excluded.auth, creado_en = now();
+  delete from public.familia_push where usuario_id = auth.uid() and endpoint not in
+    (select endpoint from public.familia_push where usuario_id = auth.uid() order by creado_en desc, endpoint limit 6);
+end;
+$$;
+revoke all on function public.guardar_push_familia(text, text, text) from public, anon;
+grant execute on function public.guardar_push_familia(text, text, text) to authenticated;
+
+-- ========== LOS NOMBRES ==========
+-- Con gente que no se conoce, dos personas con el mismo nombre se confunden al retarse (o alguien podría hacerse pasar
+-- por otra). «Elí», «eli» y « ELI » cuentan como el mismo nombre.
+create or replace function public.nombre_clave(n text) returns text
+language sql immutable set search_path = public as $$
+  select lower(translate(regexp_replace(btrim(coalesce(n, '')), '\s+', ' ', 'g'),
+    'ÁÉÍÓÚÜÀÈÌÒÙÂÊÎÔÛÃÕÑÇáéíóúüàèìòùâêîôûãõñç', 'AEIOUUAEIOUAEIOUAONCaeiouuaeiouaeiouaonc'));
+$$;
+create or replace function public.nombre_ocupado(p_nombre text, p_yo uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.familia_miembros
+                  where usuario_id <> p_yo and public.nombre_clave(nombre) = public.nombre_clave(p_nombre));
+$$;
+revoke all on function public.nombre_ocupado(text, uuid) from public, anon, authenticated;
+
 -- ========== ENTRAR AL RECREO ==========
 -- La primera vez crea mi fila. Pueden entrar las cuentas de la familia y las dos de Nosotros (las de la
 -- pareja completa; una cuenta de prueba suelta no). El nombre sale del usuario ("maritza" → "Maritza") y
@@ -71,6 +119,9 @@ language plpgsql security definer set search_path = public as $$
 declare
   fila public.familia_miembros;
   correo text;
+  base text;
+  nombre_nuevo text;
+  n integer := 1;
 begin
   select email into correo from auth.users where id = auth.uid() and email_confirmed_at is not null;
   if correo is null then return null; end if;
@@ -85,8 +136,15 @@ begin
                  where (usuario_a = auth.uid() or usuario_b = auth.uid()) and usuario_b is not null))) then
     return null;
   end if;
+  -- si ya hay alguien que se llama así, queda como «Ana 2» hasta que elija su nombre (en el paso siguiente)
+  base := left(initcap(split_part(correo, '@', 1)), 20);
+  nombre_nuevo := base;
+  while public.nombre_ocupado(nombre_nuevo, auth.uid()) loop
+    n := n + 1;
+    nombre_nuevo := left(base, 16) || ' ' || n;
+  end loop;
   insert into public.familia_miembros (usuario_id, nombre)
-  values (auth.uid(), left(initcap(split_part(correo, '@', 1)), 20))
+  values (auth.uid(), nombre_nuevo)
   on conflict (usuario_id) do nothing;
   select * into fila from public.familia_miembros where usuario_id = auth.uid();
   return fila;
@@ -95,17 +153,28 @@ $$;
 revoke all on function public.entrar_familia() from public, anon;
 grant execute on function public.entrar_familia() to authenticated;
 
--- Cambiar mi nombre, personaje o color (lo que venga en null se queda como estaba)
+-- Cambiar mi nombre, personaje o color (lo que venga en null se queda como estaba). Con un nombre que ya usa otra
+-- persona responde el error 'nombre_ocupado' y no cambia nada.
 create or replace function public.editar_familia(p_nombre text, p_avatar text, p_color text)
 returns public.familia_miembros
-language sql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
+declare
+  fila public.familia_miembros;
+  limpio text := nullif(btrim(left(regexp_replace(btrim(p_nombre), '\s+', ' ', 'g'), 20)), '');
+begin
+  if limpio is not null then
+    perform pg_advisory_xact_lock(hashtext('recreo:nombres')); -- de a uno: dos personas no toman el mismo a la vez
+    if public.nombre_ocupado(limpio, auth.uid()) then raise exception 'nombre_ocupado'; end if;
+  end if;
   update public.familia_miembros set
-    nombre = coalesce(nullif(left(btrim(p_nombre), 20), ''), nombre),
+    nombre = coalesce(limpio, nombre),
     avatar = coalesce(nullif(btrim(p_avatar), ''), avatar),
     color = coalesce(p_color, color),
     actualizado_en = now()
    where usuario_id = auth.uid()
-  returning *;
+  returning * into fila;
+  return fila;
+end;
 $$;
 revoke all on function public.editar_familia(text, text, text) from public, anon;
 grant execute on function public.editar_familia(text, text, text) to authenticated;

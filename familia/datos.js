@@ -143,7 +143,8 @@
   }
   async function editarMiembro({ nombre = null, avatar = null, color = null }) {
     if (prueba) {
-      const m = yo();
+      const m = yo(), clave = (t) => t.trim().toLowerCase();
+      if (nombre && miembros.some((x) => x !== m && clave(x.nombre) === clave(nombre))) { ultimoError = "nombre_ocupado"; return null; }
       Object.assign(m, nombre ? { nombre } : {}, avatar ? { avatar } : {}, color ? { color } : {}, { actualizado_en: new Date().toISOString() });
       avisar(); return m;
     }
@@ -226,6 +227,8 @@
       { usuario_id: "fernando", nombre: "Fernando", avatar: "🦊", color: "azul" },
       { usuario_id: "martina", nombre: "Martina", avatar: "🐧", color: "menta" },
     ].map((m) => ({ ...m, creado_en: hace(200), actualizado_en: hace(100) }));
+    // alguien que se acaba de crear la cuenta
+    if (nuevo && !miembros.some((m) => m.usuario_id === quien)) miembros.push({ usuario_id: quien, nombre: quien.charAt(0).toUpperCase() + quien.slice(1), avatar: "🙂", color: "azul", creado_en: hace(0), actualizado_en: hace(0) });
     const p = (id, juego, puntos, h) => ({ usuario_id: id, juego, puntos, creado_en: hace(h) });
     const partidas = [
       p("fernando", "lluvia", 2100, 50), p("eli", "lluvia", 1800, 26), p("maritza", "lluvia", 950, 70),

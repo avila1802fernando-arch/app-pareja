@@ -115,6 +115,52 @@ await como("eli", "update public.familia_miembros set nombre = 'Hackeado' where 
 ok((await db.query("select nombre from public.familia_miembros where usuario_id = $1", [uid("mam")])).rows[0].nombre === "Maritza",
   "Eli no puede cambiarle el nombre a Maritza");
 
+// Gente nueva: desde el 2026-12-31 cualquiera con el link se crea su cuenta (@familia.invalid)
+{
+  const nueva = (k, correo) => { ID[k] = k; return db.query("insert into auth.users values ($1, $2, now())", [uid(k), correo]); };
+  await db.exec("begin"); // (al final se deshace: lo que sigue cuenta con los cinco de siempre)
+  await nueva("10", "camila23@familia.invalid"); await nueva("11", "fernando@familia.invalid");
+  // (dentro de una transacción, un error hay que deshacerlo antes de seguir)
+  const niega = async (sql, params) => {
+    await db.exec("savepoint s; set role authenticated"); await db.query("select set_config('test.uid', $1, false)", [uid("10")]);
+    let e = ""; try { await db.query(sql, params); } catch (x) { e = x.message; }
+    await db.exec("rollback to savepoint s; reset role"); return e;
+  };
+  const entra = async (k) => (await como(k, "select * from public.entrar_familia()")).rows[0];
+  const cami = await entra("10"), falso = await entra("11");
+  ok(cami.nombre === "Camila23" && +cami.creado_en === +cami.actualizado_en, "una cuenta nueva entra sola y todavía tiene que elegir su personaje");
+  ok(falso.nombre === "Fernando 2", `quien se llame igual que otra persona entra como «${falso.nombre}»`);
+  ok((await como("10", "select * from public.editar_familia('Camila Ñ', '🦜', 'sol')")).rows[0].nombre === "Camila Ñ", "elige su nombre, su personaje y su color");
+  ok((await como("10", "select * from public.editar_familia('camila ñ', null, null)")).rows[0].nombre === "camila ñ", "puede volver a escribir su propio nombre");
+  for (const n of ["Maritza", "  MARITZA ", "marítza"]) {
+    ok(/nombre_ocupado/.test(await niega("select * from public.editar_familia($1, null, null)", [n])), `no puede llamarse «${n}»: ya es de otra persona`);
+  }
+  ok((await como("10", "select * from public.familia_miembros")).rows.length >= 5, "ve a las demás personas del Recreo");
+  await como("10", "insert into public.familia_partidas (usuario_id, juego, puntos) values ($1, 'vuelo', 500)", [uid("10")]);
+  ok((await como("eli", "select * from public.ranking_familia(now() - interval '1 day')")).rows.some((r) => r.usuario_id === uid("10") && r.mejor === 500), "juega y sale en el ranking");
+  for (const t of ["partidas", "perfiles", "parejas"]) ok((await como("10", `select * from public.${t}`)).rows.length === 0, `no lee ${t} de Nosotros`);
+  ok((await como("10", "select * from public.records_familia()")).rows.length === 0, "ni puede usar records_familia");
+  // Las notificaciones: cada teléfono a nombre de quien lo usa
+  const suscribe = (k, e) => como(k, "select public.guardar_push_familia($1, 'clave', 'secreto')", [e]), G = "https://fcm.googleapis.com/fcm/send/";
+  const telefonos = async (k) => (await db.query("select endpoint from public.familia_push where usuario_id = $1 order by endpoint", [uid(k)])).rows.map((r) => r.endpoint);
+  await suscribe("10", G + "a"); await suscribe("eli", "https://web.push.apple.com/b"); await suscribe("10", G + "a");
+  ok((await telefonos("10")).join() === G + "a" && (await telefonos("eli")).length === 1, "guarda el teléfono de cada persona, sin repetir");
+  ok((await como("10", "select * from public.familia_push")).rows.length === 1, "y cada una ve solo el suyo");
+  for (const e of ["https://malo.com/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.malo.com/x", "https://malo.com/googleapis.com/", "https://127.0.0.1/apple.com/"]) await suscribe("10", e);
+  ok((await telefonos("10")).length === 1, "una dirección que no es de un servicio de notificaciones no se guarda");
+  ok(/permission denied/.test(await niega("insert into public.familia_push values ($1, $2, 'a', 'b')", [G + "z", uid("10")])), "no se escribe directo en la tabla");
+  await como("10", "delete from public.familia_push where endpoint = 'https://web.push.apple.com/b'"); ok((await telefonos("eli")).length === 1, "nadie borra el de otra persona");
+  await suscribe("eli", G + "a"); ok((await telefonos("10")).length === 0 && (await telefonos("eli")).length === 2, "si otra persona entra en ese teléfono, queda a nombre de ella");
+  for (let i = 0; i < 9; i++) await suscribe("10", G + "n" + i); ok((await telefonos("10")).length === 6, "hasta 6 teléfonos por persona");
+  await como("10", "delete from public.familia_push"); ok((await telefonos("10")).length === 0 && (await telefonos("eli")).length === 2, "y puede dejar de recibirlas");
+  ok((await como("10", "select public.guardar_push_familia(null, 'a', 'b')").then(() => telefonos("10"), () => [])).length === 0, "sin dirección no guarda nada");
+  ok(/permission denied/.test(await niega("select public.nombre_ocupado('Eli', $1)", [uid("10")])), "nombre_ocupado() no se puede llamar desde la app");
+  await db.query("update public.familia_miembros set oculto = true where usuario_id = $1", [uid("10")]);
+  ok((await entra("10")).usuario_id == null && (await como("10", "select * from public.familia_miembros")).rows.length === 0, "si Fernando la esconde, ya no entra ni ve nada");
+  await suscribe("10", G + "q"); ok((await telefonos("10")).length === 0, "ni puede pedir notificaciones");
+  await db.exec("rollback");
+}
+
 // La familia en Nosotros: Fernando y Martina ven los récords de Eli y Maritza
 const rf = (await como("fer", "select * from public.records_familia()")).rows;
 ok(rf.length === 1 && rf[0].nombre === "Eli" && rf[0].juego === "corazones" && rf[0].mejor === 1800,

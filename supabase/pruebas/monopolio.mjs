@@ -118,6 +118,15 @@ ok(r.mesa.estado === "jugando" && r.mesa.jugadores.length === 2 && !r.mesa.jugad
   ok((await juega(o, id, { t: "tirar" })).error && (await juega(o, id, { t: "constructor" })).error && (await juega(o, id, null)).error, "lo que no vale se rechaza con su explicación");
 }
 
+// ---------- cancelar ----------
+{
+  const hay = (await rpc("monopolio_leer", { p_id: tres, p_quien: uid("fer") })).mesa;
+  ok((await juega("mari", tres, { t: "cancelar" })).error, "alguien que no está en la mesa no la puede cancelar");
+  r = await juega("eli", tres, { t: "cancelar" });
+  ok(!r.error && r.mesa.estado === "cancelada" && r.mesa.ganador === null && r.mesa.partida.cancelo === uid("eli") && r.mesa.version === hay.version + 1, "Eli cancela la mesa con Fernando: no gana nadie");
+  ok(await abiertas("eli") === 0 && (await juega("fer", tres, { t: "tirar" })).error, "ya no le sale a nadie ni se puede seguir jugando");
+}
+
 // ---------- una partida entera por el servidor ----------
 {
   azar = semilla(77);

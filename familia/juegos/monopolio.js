@@ -4,8 +4,8 @@
 // los dados, baraja y mueve a la compu; la partida completa vuelve en cada jugada (tabla monopolios).
 // La usan las dos apps y el archivo es el mismo en las dos (lo revisa familia/herramientas/paridad.mjs). La app dice
 // con quién se puede jugar (ctx.rivales), igual que en el UNO; las personas del grupo "otros" salen aparte. Si alguien
-// trae adaptador (la otra persona de la cuenta, en la app principal), la mesa de los dos solos lleva los nombres de su
-// tablero y avisos push; si además hay gente de la familia, es una mesa de familia como cualquier otra.
+// trae adaptador (la otra persona de la cuenta, en la app principal), la mesa de los dos solos lleva avisos push; si
+// además hay gente de la familia, es una mesa de familia como cualquier otra. El tablero es el mismo en todas.
 // Cómo se anima: cada cosa que pasa viene anotada con su número (partida.log). Lo nuevo entra a una cola y se muestra
 // en orden (animar); recién cuando la cola se vacía aparecen los botones. Si algo se perdió, se salta directo a cómo
 // está la partida. La práctica contra la compu corre entera en el teléfono, con las mismas reglas.
@@ -158,7 +158,7 @@
       jugar(quien, id, jugada) {
         const l = almacen.cargar(), m = l.find((x) => x.id === id);
         if (!m) return { error: "Esta mesa ya no existe" };
-        const r = M.jugar(M.juntar(m.partida, m.mazos), quien, jugada);
+        const r = M.jugar(M.juntar(m.partida, m.mazos), quien, jugada, { creo: m.creado_por });
         if (!r.ok) return { mesa: sinMazos(m), error: r.por };
         ponerse(m, r.S);
         almacen.guardar(l);
@@ -341,7 +341,7 @@
       b.append(html("span", "j-icono", ICONO), info, nodo("span", "j-jugar", textoBoton));
     }
     b.setAttribute("aria-label", `Monopolio, en vivo. ${e.t1}. ${e.t2}.${marca ? ` ${marca}.` : ""}`);
-    b.addEventListener("click", () => abrir("vivo", toca && m ? m.id : R.mesas.length === 1 ? R.mesas[0].id : null));
+    b.addEventListener("click", () => abrir("vivo", toca && m ? m.id : null)); // (si no me toca, a la lista: ahí está «Otra partida»)
     return b;
   }
 
@@ -352,7 +352,7 @@
     try {
       const [mesas, historial] = await Promise.all([f.mesas(), f.historial()]);
       if (f !== fuente) return;
-      R = { mesas, historial, falta: false };
+      R = { mesas: mesas.filter((m) => !quitada(m)), historial, falta: false };
     } catch (e) { return; } // sin red, o la base todavía no tiene la tabla: se queda como estaba
     cambio();
     if (abierta() && E.pantalla === "salon") pintar();
@@ -363,6 +363,7 @@
     const antes = R.mesas.find((x) => x.id === m.id) || null;
     if (antes && m.version <= antes.version) { if (abierta() && E.mesa && E.mesa.id === m.id) recibir(m); return; }
     const mirando = abierta() && E.mesa && E.mesa.id === m.id && !E.practica;
+    if (quitada(m)) return;
     if (m.estado === "espera" || m.estado === "jugando") R.mesas = [m].concat(R.mesas.filter((x) => x.id !== m.id));
     else {
       R.mesas = R.mesas.filter((x) => x.id !== m.id);
@@ -376,7 +377,7 @@
   function avisoFuera(antes, m) {
     if (!antes && m.estado === "espera" && m.creado_por !== yo()) { toast(`🎲 ${nombreId(m.creado_por)} te invitó a un Monopolio`); vibrar([80, 60, 80]); return; }
     if (!antes) return;
-    if (m.estado === "cancelada") toast("La invitación al Monopolio quedó cancelada");
+    if (m.estado === "cancelada") { if (m.partida.cancelo !== yo()) toast(antes.estado === "jugando" ? `${m.partida.cancelo ? nombreId(m.partida.cancelo) : "Alguien"} canceló el Monopolio: no ganó nadie` : "La invitación al Monopolio quedó cancelada"); }
     else if (m.estado === "terminada") toast(m.ganador === yo() ? "🏆 ¡Ganaste el Monopolio!" : `${/^compu/.test(m.ganador) ? "La compu" : nombreId(m.ganador)} ganó el Monopolio 😏`);
     else if (antes.estado === "espera" && m.estado === "jugando") toast("🎲 ¡Empezó el Monopolio!");
     else if (m.esperan.indexOf(yo()) >= 0 && antes.esperan.indexOf(yo()) < 0) { toast(m.partida.fase === "subasta" ? "🔨 Hay una subasta en el Monopolio" : "🎲 Te toca en el Monopolio"); vibrar([40, 30, 40]); }
@@ -409,8 +410,8 @@
     V.panel = nodo("div", "mo-panel");
     V.menu = nodo("nav", "mo-menu"); V.menu.setAttribute("aria-label", "La mesa");
     V.items = {};
-    [["titulos", "Lo mío", I.titulos], ["trato", "Negociar", I.trato], ["historia", "Historia", I.historia], ["mas", "Más", I.mas]].forEach(([id, t, ic]) => {
-      const b = boton("mo-item", null, () => abrirHoja(id), `menu-${id}`);
+    [["titulos", "Lo mío", I.titulos], ["trato", "Negociar", I.trato], ["historia", "Historia", I.historia], ["mas", "Más", I.mas], ["salir", "Salir", window.VivoSalir.PUERTA]].forEach(([id, t, ic]) => {
+      const b = boton(`mo-item ${id}`, null, () => (id === "salir" ? abrirSalir(E.mesa) : abrirHoja(id)), `menu-${id}`);
       b.innerHTML = ic; b.append(nodo("span", null, t)); V.items[id] = b; V.menu.append(b);
     });
     V.mesa.append(V.jugadores, V.escena, V.panel, V.menu);
@@ -480,6 +481,7 @@
   function limpiarSobre() { V.sobre.innerHTML = ""; V.sobre.classList.remove("tocable"); }
   function cerrar() {
     if (!V || V.raiz.hidden) return;
+    window.VivoSalir.cerrar();
     soltarMesa();
     V.raiz.hidden = true; V.mesa.hidden = true;
     document.body.classList.remove("con-juego");
@@ -543,7 +545,7 @@
       if (i >= 0 && R.mesas[i].version < m.version) { if (m.estado === "espera" || m.estado === "jugando") R.mesas[i] = m; else R.mesas.splice(i, 1); }
       cambio();
     }
-    if (m.estado === "cancelada") { E.pantalla = "cancelada"; if (T) { T.apagar(); T = null; } pintar(); return; }
+    if (m.estado === "cancelada") { window.VivoSalir.cerrar(); E.pantalla = "cancelada"; E.cola = []; E.hoja = null; V.hoja.hidden = V.velo.hidden = true; borrar(vistoDe(m.id)); if (T) { T.apagar(); T = null; } pintar(); enfocar(); return; }
     if (m.estado === "espera") { pintar(); return; }
     if (antes.estado === "espera" || !T) { // recién empieza: se ve desde el primer tiro
       const inicio = S.log.length && S.log[0].n === 1;
@@ -605,7 +607,7 @@
   const S_ = () => E.mesa.partida;
   const soy = (i) => i >= 0 && S_().js[i].id === yo();
   const nom = (i) => (i < 0 ? "el banco" : nombrePuesto(S_().js[i]));
-  const nombre = (c) => { const p = E && E.mesa && (E.practica ? deLosDos() : deDos(E.mesa) ? deLosDos() : null); return (p && p.nombres && p.nombres[c]) || TABLERO[c].n; };
+  const nombre = (c) => TABLERO[c].n;
   const q = (i, tu, el) => (soy(i) ? tu : `${nom(i)} ${el}`); // "Compraste" / "Eli compró"
   const colorDe = (g) => M.GRUPOS[g].nombre.toLowerCase();
   const textoCarta = (z, k) => M.CARTAS[z][k].x.replace(/\{(\d+)\}/g, (_, c) => nombre(Number(c)));
@@ -1150,7 +1152,7 @@
       par("Renta", $(t.r[0])); par("Con el color completo", $(t.r[0] * 2));
       [1, 2, 3, 4].forEach((k) => par(k === 1 ? "Con 1 casa" : `Con ${k} casas`, $(t.r[k]))); par("Con hotel", $(t.r[5]));
       par("Cada casa cuesta", $(M.precioCasa(c)));
-    } else if (t.t === "tren") [1, 2, 3, 4].forEach((k) => par(k === 1 ? "Con 1 estación" : `Con ${k} estaciones`, $(M.RENTA_TREN[k])));
+    } else if (t.t === "tren") [1, 2, 3, 4].forEach((k) => par(k === 1 ? "Con 1 ferrocarril" : `Con ${k} ferrocarriles`, $(M.RENTA_TREN[k])));
     else { par("Con un servicio", "4 × los dados"); par("Con los dos", "10 × los dados"); }
     par("Hipoteca", $(M.hipoteca(c)));
     d.append(cab, l);
@@ -1203,7 +1205,7 @@
     else if (!l.length) c.append(nodo("p", "bn-texto", mio ? "Todavía no tienes propiedades. Cae en una que esté libre y cómprala." : "Todavía no tiene propiedades."));
     porGrupo(l).forEach((g) => {
       const d = nodo("section", "mo-grupo"), todos = M.grupoDe(g.l[0]).length;
-      d.append(nodo("h4", null, `${M.GRUPOS[g.k] ? M.GRUPOS[g.k].nombre : g.k === "tren" ? "Estaciones" : "Servicios"} · ${g.l.length} de ${todos}${g.l.length === todos ? " ✓" : ""}`));
+      d.append(nodo("h4", null, `${M.GRUPOS[g.k] ? M.GRUPOS[g.k].nombre : g.k === "tren" ? "Ferrocarriles" : "Servicios"} · ${g.l.length} de ${todos}${g.l.length === todos ? " ✓" : ""}`));
       const f = nodo("div", "mo-lotes"); g.l.forEach((x) => f.append(chipLote(S, x, () => abrirHoja("titulo", x), `lote-${x}`))); d.append(f); c.append(d);
     });
     if (!mio && j.vivo && miI() >= 0 && S.js[miI()].vivo && S.fase !== "subasta") c.append(principal(`Proponerle un trato a ${nom(i)} 🤝`, () => { E.trato = null; abrirHoja("trato", i); }, "proponer"));
@@ -1331,7 +1333,6 @@
       const b = boton(CL().secundario, voto ? "Mejor sigamos jugando" : "Terminar ya y contar quién gana", async () => { if (voto || personas.length > 1 || confirm("¿Terminar la partida y contar quién tiene más?")) { cerrarHoja(); await hacer({ t: "cerrar", si: !voto }); } }, "votar");
       b.disabled = !libre(); c.append(b);
       if (personas.length > 1) c.append(nodo("p", "bn-nota", S.votos.length ? `De acuerdo en terminar: ${listaNombres(S.votos.map(nom))}. Falta el resto.` : "Se termina cuando todos están de acuerdo."));
-      const r = boton(CL().enlace, "Retirarme de la partida 🏳️", async () => { if (confirm(personas.length > 1 || S.js.length > 2 ? `¿Te retiras? Quedas fuera y ${S.fase === "deuda" && S.cola[0].de === i && S.cola[0].a >= 0 ? `todo lo tuyo pasa a ${nom(S.cola[0].a)}` : "tus propiedades se subastan"}.` : "¿Te retiras de la partida?")) { cerrarHoja(); await hacer({ t: "rendirse" }); } }, "rendirse"); r.disabled = !libre(); c.append(r);
     }
   };
   const REGLAS = [
@@ -1339,7 +1340,7 @@
     ["Tu turno", ["Tiras los dos dados y avanzas. Con dobles tiras otra vez; con tres dobles seguidos, a la cárcel.", "Al pasar por la Salida cobras $200.", "Cuando termines, pasas los dados."]],
     ["Comprar o subastar", ["Si caes en una propiedad libre, la compras a su precio o la mandas a subasta. En la subasta puede ofrecer cualquiera, también tú; se la lleva la oferta más alta.", "Si es de alguien, le pagas la renta que dice su título. Hipotecada no cobra."]],
     ["Casas y hoteles", ["Con todas las calles de un color, la renta se duplica y puedes construir.", "Se construye parejo: no puede haber dos casas de diferencia. Después de cuatro casas viene el hotel.", "El banco tiene 32 casas y 12 hoteles. Si quedan menos que las personas que podrían querer una, se subasta entre ellas. Si se acaban, hay que esperar a que alguien venda.", "Al vender una casa te devuelven la mitad."]],
-    ["Estaciones y servicios", ["Las estaciones cobran $25, $50, $100 o $200, según cuántas tenga su dueño.", "La luz y el agua cobran 4 veces lo que salió en los dados, o 10 veces si alguien tiene las dos."]],
+    ["Ferrocarriles y servicios", ["Los ferrocarriles cobran $25, $50, $100 o $200, según cuántos tenga su dueño.", "La luz y el agua cobran 4 veces lo que salió en los dados, o 10 veces si alguien tiene las dos."]],
     ["Hipotecas", ["Hipotecar te da la mitad del precio. Para levantarla pagas eso más un 10 %.", "Quien recibe una hipotecada paga ese 10 % al tiro. Si la levanta antes de terminar su turno, no lo paga otra vez."]],
     ["La cárcel", ["Sales con dobles, pagando $50 o con la carta. Al tercer intento sin dobles, pagas y avanzas.", "Desde ahí sigues cobrando, construyendo y negociando."]],
     ["Los tratos", ["En cualquier momento, salvo en una subasta, puedes proponer cambios de plata, propiedades y cartas de la cárcel.", "Las calles de un color con casas no se cambian: primero se venden las casas."]],
@@ -1375,9 +1376,11 @@
     R.mesas.forEach((m) => {
       const e = estadoMesa(m), b = boton(`bn-persona mo-fila${e.nivel === 3 ? " toca" : ""}`, null, () => entrar(m), `mesa-${m.id}`), t = nodo("span", "bn-persona-txt");
       const fichas = (m.partida.js || m.partida.sillas.filter((s) => s.ficha)).slice(0, 4), f = nodo("span", "mo-fichas"); fichas.forEach((j) => f.append(html("span", "mo-pz", TB.pieza(j.ficha))));
-      t.append(nodo("b", null, mayus(nombresMesa(m))), nodo("small", null, m.estado === "espera" ? e.t2 : `Ronda ${m.partida.ronda}`)); b.append(f, t, nodo("span", `bn-chip-estado n${e.nivel}`, e.corto)); l.append(b);
+      t.append(nodo("b", null, mayus(nombresMesa(m))), nodo("small", null, m.estado === "espera" ? e.t2 : `Ronda ${m.partida.ronda}`)); b.append(f, t, nodo("span", `bn-chip-estado n${e.nivel}`, e.corto));
+      const d = nodo("div", "bn-con-salir"); d.append(b, botonSalir(m)); l.append(d);
     });
     c.append(l, principal("Otra partida 🎲", () => { E.pantalla = "nueva"; pintar(); }, "nueva"));
+    if (R.mesas.length) c.append(nodo("p", "bn-nota", "Puedes tener varias mesas a la vez, con distintas personas."));
     c.append(boton(CL().secundario, "Practicar contra la compu 🤖", () => abrirPractica(), "practicar"));
     const m = marcador(null); if (m) c.append(nodo("p", "bn-nota", m));
   };
@@ -1464,19 +1467,94 @@
       const F = form(false);
       c.append(nodo("h4", "mo-h4", "Elige tu ficha")); elegirFicha(c, F, P.sillas.filter((s) => s.ficha).map((s) => s.ficha));
       const b = principal("Sentarme a jugar 🎲", () => { b.disabled = true; hacer({ t: "sentarse", ficha: F.ficha }); }, "sentarse");
-      c.append(b, boton(CL().enlace, "Ahora no puedo", () => { if (confirm("¿Avisar que no puedes jugar ahora?")) hacer({ t: "novoy" }).then((ok) => { if (ok && E && E.pantalla !== "mesa") irASalon(m.id); }); }, "novoy"));
+      c.append(b, boton(CL().enlace, "Ahora no puedo", () => abrirSalir(m, "cancelar"), "novoy"));
       return;
     }
     const faltan = P.sillas.filter((s) => !s.ficha);
     faltan.forEach((s) => { const d = nodo("div", "bn-fuera"); d.append(nodo("span", null, `Falta ${nombreId(s.id)}.`), botonAvisar(s.id)); c.append(d); });
     if (creo && P.sillas.length - faltan.length + P.compus >= 2 && faltan.length) c.append(boton(CL().secundario, `Empezar sin ${listaNombres(faltan.map((s) => nombreId(s.id)))}`, () => hacer({ t: "empezar" }), "empezar"));
     c.append(nodo("p", "bn-nota", deDos(m) ? "Empieza solo cuando estén los dos. Puedes salir: te avisamos." : "Empieza solo cuando estén todos. Puedes salir y volver cuando quieras."));
-    if (creo) c.append(boton(CL().enlace, "Cancelar la invitación", () => { if (confirm("¿Cancelar la invitación?")) hacer({ t: "novoy" }); }, "cancelar"));
+    c.append(boton(CL().enlace, creo ? "Cancelar la invitación" : "Salir de la mesa", () => abrirSalir(m, "cancelar"), "cancelar"));
   };
-  PINTAR.cancelada = (c) => { c.append(nodo("h3", "jv-h", "La mesa quedó cancelada"), principal("Otra partida 🎲", () => irASalon(null, "nueva"), "nueva"), boton(CL().enlace, "Volver a los juegos", () => salir(), "salir")); };
+  PINTAR.cancelada = (c) => {
+    const P = E.mesa && E.mesa.partida, quien = P && P.cancelo;
+    c.append(nodo("h3", "jv-h", P && P.js ? "La partida quedó cancelada" : "La mesa quedó cancelada"));
+    if (quien) c.append(nodo("p", "bn-texto", `${quien === yo() ? "La cancelaste" : `La canceló ${nombreId(quien)}`}${P.js ? ": no ganó nadie y no cuenta." : "."}`));
+    c.append(principal("Otra partida 🎲", () => irASalon(null, "nueva"), "nueva"), boton(CL().enlace, "Volver a los juegos", () => salir(), "salir"));
+  };
   function irASalon(quitar, pantalla) {
     if (quitar) R.mesas = R.mesas.filter((m) => m.id !== quitar);
     soltarMesa(); E = nuevoEstado(pantalla || (R.mesas.length ? "salon" : "nueva")); pintar(); cambio();
+  }
+
+  // ---------- salir de una mesa ----------
+  // «Salir» está en el menú de la mesa y al lado de cada una en «Tus mesas»: se puede dejar guardada, jugar otra sin
+  // perderla, retirarse (los demás siguen) o cancelarla para todos (vivo-salir.js muestra la hoja). Quién puede
+  // cancelarla lo dice el motor: si son más de dos personas, solo quien la armó.
+  const CLAVE_QUITADAS = () => `monopolio-quitadas-${yo()}`; // las que ya no quiero ver (quedé fuera y los demás siguen)
+  const quitadas = () => { try { return JSON.parse(leer(CLAVE_QUITADAS()) || "[]"); } catch (e) { return []; } };
+  const quitada = (m) => !!m.partida && !!m.partida.js && quitadas().indexOf(m.id) >= 0;
+  function botonSalir(m) {
+    const b = boton("bn-salir", null, () => abrirSalir(m), `salir-${m.id}`);
+    b.innerHTML = window.VivoSalir.PUERTA; b.setAttribute("aria-label", `Salir de la mesa con ${nombresMesa(m)}`);
+    return b;
+  }
+  function abrirSalir(m, directo) {
+    if (!E || !m) return;
+    if (E.mesa && E.mesa.id === m.id) m = E.mesa; // (la más nueva)
+    const aqui = !!E.mesa && E.mesa.id === m.id, S = m.partida, op = [];
+    if (E.hoja) cerrarHoja();
+    op.push(aqui ? { id: "seguir", t: "Seguir después", d: E.practica ? "La práctica queda guardada en este teléfono." : "La mesa queda guardada, tal como está.", fn: () => salir() }
+      : { id: "seguir", t: m.estado === "espera" ? "Entrar a la mesa" : "Entrar a jugar", d: estadoMesa(m).t1, fn: () => entrar(m) });
+    if (aqui && !E.practica && directo == null) op.push({ id: "otra", t: "Mis mesas y otra partida", d: "Esta queda guardada: puedes tener varias a la vez.", fn: () => irASalon(null, "salon") });
+    let nota = "";
+    if (E.practica) {
+      op.push({ id: "cancelar", t: "Terminar la práctica", d: "Se borra y puedes empezar otra.", fn: () => { const f = E.practica; f.olvidar(); borrar(vistoDe(m.id)); abrirPractica(); return true; },
+        seguro: { t: "¿Terminar la práctica?", d: "Esta partida contra la compu se borra.", si: "Sí, terminarla" } });
+    } else if (m.estado === "espera") {
+      const creo = m.creado_por === yo(), mia = miSilla(m), sienta = mia && mia.ficha;
+      op.push({ id: "cancelar", t: creo ? "Cancelar la invitación" : sienta ? "Salir de la mesa" : "Ahora no puedo", d: creo ? "La mesa se cierra para todos." : "Los demás pueden jugar sin ti.", fn: () => dejar(m, "novoy"),
+        seguro: creo ? { t: "¿Cancelar la invitación?", d: "La mesa se cierra para todos. Después puedes armar otra.", si: "Sí, cancelarla" }
+          : { t: sienta ? "¿Salir de la mesa?" : "¿Hoy no juegas?", d: S.sillas.length - 1 + S.compus < 2 ? "Como no queda nadie más, la mesa se cierra." : "Dejas tu puesto y los demás pueden jugar sin ti.", si: sienta ? "Sí, salir" : "Sí, otro día" } });
+    } else {
+      const i = S.js.findIndex((j) => j.id === yo()), quedan = M.vivos(S).filter((k) => k !== i), compus = quedan.every((k) => S.js[k].bot);
+      const nombreJ = (k) => (S.js[k].bot ? S.js[k].nombre : nombreId(S.js[k].id));
+      if (i < 0 || !S.js[i].vivo) {
+        op.push({ id: "quitar", t: "Quitarla de mis mesas", d: "Ya quedaste fuera: los demás siguen y tú no la ves más.", fn: () => { anotar(CLAVE_QUITADAS(), JSON.stringify([m.id].concat(quitadas()).slice(0, 40))); irASalon(m.id); return true; },
+          seguro: { t: "¿Quitarla de tus mesas?", d: "Los demás siguen jugando. No vas a poder volver a mirarla.", si: "Sí, quitarla" } });
+      } else {
+        const pasa = S.fase === "deuda" && S.cola[0].de === i && S.cola[0].a >= 0 ? `Todo lo tuyo pasa a ${nombreJ(S.cola[0].a)}.` : "Tus propiedades se subastan.";
+        op.push({ id: "rendirse", t: "Retirarme", d: quedan.length === 1 ? `Gana ${nombreJ(quedan[0])}.` : compus ? "Se termina la partida." : "Los demás siguen sin ti.", fn: () => dejar(m, "rendirse"),
+          seguro: { t: "¿Te retiras?", d: quedan.length === 1 ? `${mayus(nombreJ(quedan[0]))} gana la partida y cuenta en el marcador.` : compus ? "Solo queda la compu: la partida se termina y gana quien tenga más." : `Quedas fuera y los demás siguen. ${pasa}`, si: "Sí, me retiro" } });
+        if (M.puedeCancelar(S, yo(), m.creado_por)) {
+          op.push({ id: "cancelar", t: "Cancelar la partida", d: "Se acaba para todos y no gana nadie.", fn: () => dejar(m, "cancelar"),
+            seguro: { t: "¿Cancelar la partida?", d: `No gana nadie y no cuenta en el marcador. ${otrosDe(m).length > 1 ? "A los demás les" : `A ${nombreId(otrosDe(m)[0])} le`} va a salir que la cancelaste.`, si: "Sí, cancelarla" } });
+        } else nota = `Cancelarla para todos solo puede hacerlo ${nombreId(m.creado_por)}, que armó la mesa.`;
+      }
+    }
+    window.VivoSalir({ raiz: V.raiz, clases: CL(), titulo: E.practica ? "Tu práctica" : `Tu mesa con ${nombresMesa(m)}`, opciones: op, nota, directo, volver: aqui ? "Volver a la mesa" : "Volver" });
+  }
+  // t: "rendirse", "cancelar" o "novoy" (la jugada). false: no se pudo, la hoja se queda
+  async function dejar(m, t) {
+    const e = E, aqui = !!E.mesa && E.mesa.id === m.id;
+    if (aqui) {
+      // si algo se está moviendo, se apura y se espera
+      for (let k = 0; k < 120 && E === e && (E.animando || E.ocupado); k++) { E.apurado = true; if (T) T.rapidez = 4; await new Promise((ok) => setTimeout(ok, 100)); }
+      if (E !== e) return true;
+      if (!(await hacer({ t }))) return E !== e || (E.mesa.estado !== "espera" && E.mesa.estado !== "jugando");
+      if (E !== e) return true;
+    } else {
+      let r = null;
+      try { r = await fuente.jugar(m.id, { t }); } catch (er) { r = { error: "No se pudo. Revisa tu conexión." }; }
+      if (!r || r.error) toast((r && r.error) || "No se pudo. Intenta de nuevo.");
+      if (r && r.mesa) alLlegar("mesa", r.mesa);
+      if (!r || r.error) return !!(r && r.mesa && r.mesa.estado !== "espera" && r.mesa.estado !== "jugando");
+      if (E !== e) return true;
+    }
+    if (t === "rendirse") return true; // (en la mesa se ve cómo sigue)
+    toast(t === "cancelar" ? "Partida cancelada: no ganó nadie" : m.creado_por === yo() ? "Listo, la invitación quedó cancelada" : "Listo, dejaste tu puesto");
+    irASalon(m.id);
+    return true;
   }
 
   // ---------- la práctica ----------
@@ -1511,6 +1589,7 @@
     borrar(vistoDe(E.mesa.id));
     if (E.sala) E.sala.ver(false);
     if (T) { T.apagar(); T = null; }
+    window.VivoSalir.cerrar();
     E.hoja = null; V.hoja.hidden = V.velo.hidden = true; E.pantalla = "fin";
     if (gane) { SON.gana(); vibrar([60, 40, 60, 40, 220]); if (ctx.lluvia) setTimeout(() => ctx.lluvia("🏆", 18), 500); } else SON.pierde();
     decir(gane ? "¡Ganaste la partida!" : `Ganó ${nom(S.ganador)}`);

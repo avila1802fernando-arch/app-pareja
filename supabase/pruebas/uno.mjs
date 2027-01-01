@@ -260,5 +260,23 @@ ok((await r("eli", "uno_avisar", fu.id)) === false, "en el Recreo no hay \"¡Avi
 ok((await db.query("select count(*)::int n from privado.llamadas")).rows[0].n === 7, "y el reto de familia no avisa por push");
 ok((await fila("fer", "select * from public.uno_crear(null)")).familia === false, "en Nosotros, uno_crear sigue siendo de la pareja");
 
+// ---------- cancelar en pleno juego ----------
+{ // no le da el triunfo a nadie
+  const c = await fila("fer", "select * from public.uno_crear(null)");
+  await mesa(c.id, { fer: ["r1", "r2"], mar: ["a1", "a2"], arriba: "r7", turno: "fer", mazo: ["v1"] });
+  await r("fer", "uno_jugar", c.id, "r1", null);
+  ok(!(await fila("eli", "select * from public.uno_cancelar($1)", [c.id])).id, "alguien de afuera no puede cancelar una partida ajena");
+  ok(!!(await falla("anon", "select * from public.uno_cancelar($1)", [c.id])), "sin sesión no se puede cancelar");
+  const x = await fila("mar", "select * from public.uno_cancelar($1)", [c.id]);
+  ok(x.estado === "cancelada" && x.ganador === null && !x.rendido && x.turno === null && x.cancelada_por === uid("mar"), "Martina cancela en pleno juego: no gana nadie y queda anotado quién fue");
+  ok(!(await fila("fer", "select * from public.uno_cancelar($1)", [c.id])).id && !(await fila("fer", "select * from public.uno_rendirse($1)", [c.id])).id, "una cancelada no se vuelve a cancelar ni a rendir");
+  // en el Recreo es igual
+  const f = await fila("fer", "select * from public.uno_retar($1)", [uid("eli")]);
+  ok(f.familia === true && f.estado === "jugando", "se puede empezar otra, ahora con Eli");
+  ok((await fila("eli", "select * from public.uno_cancelar($1)", [f.id])).cancelada_por === uid("eli"), "Eli también la puede cancelar");
+  const n = await fila("fer", "select * from public.uno_retar($1)", [uid("eli")]);
+  ok(n.id !== f.id && (await fila("fer", "select * from public.uno_rendirse($1)", [n.id])).cancelada_por === uid("fer"), "al rechazar un reto también queda quién fue");
+}
+
 console.log(fallas ? `\n${fallas} PRUEBA(S) FALLARON` : "\nTodo bien ✓");
 process.exit(fallas ? 1 : 0);

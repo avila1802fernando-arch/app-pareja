@@ -13,7 +13,8 @@
   "use strict";
 
   // ---------- el tablero ----------
-  // p: precio; r: renta sola, con 1–4 casas y con hotel; n: nombre (cada app puede poner los suyos)
+  // p: precio; r: renta sola, con 1–4 casas y con hotel; n: nombre. Las calles y los ferrocarriles llevan los nombres
+  // tradicionales, los de Atlantic City (lo pidió Fernando el 2026-12-31), en las dos apps.
   const GRUPOS = {
     cafe: { nombre: "Café", casa: 50, lotes: [1, 3] },
     celeste: { nombre: "Celeste", casa: 50, lotes: [6, 8, 9] },
@@ -28,45 +29,45 @@
   const tren = (n) => ({ t: "tren", n, p: 200 });
   const TABLERO = [
     { t: "salida", n: "Salida" },
-    calle("cafe", "Salinas", 60, [2, 10, 30, 90, 160, 250]),
+    calle("cafe", "Avenida Mediterráneo", 60, [2, 10, 30, 90, 160, 250]),
     { t: "arca", n: "Arca comunal" },
-    calle("cafe", "Montañita", 60, [4, 20, 60, 180, 320, 450]),
-    { t: "impuesto", n: "Impuesto a la renta", m: 200 },
-    tren("Estación Durán"),
-    calle("celeste", "Puerto López", 100, [6, 30, 90, 270, 400, 550]),
+    calle("cafe", "Avenida Báltica", 60, [4, 20, 60, 180, 320, 450]),
+    { t: "impuesto", n: "Impuesto sobre ingresos", m: 200 },
+    tren("Ferrocarril Reading"),
+    calle("celeste", "Avenida Oriental", 100, [6, 30, 90, 270, 400, 550]),
     { t: "suerte", n: "Suerte" },
-    calle("celeste", "Manta", 100, [6, 30, 90, 270, 400, 550]),
-    calle("celeste", "Atacames", 120, [8, 40, 100, 300, 450, 600]),
+    calle("celeste", "Avenida Vermont", 100, [6, 30, 90, 270, 400, 550]),
+    calle("celeste", "Avenida Connecticut", 120, [8, 40, 100, 300, 450, 600]),
     { t: "carcel", n: "Cárcel" },
-    calle("rosa", "Ibarra", 140, [10, 50, 150, 450, 625, 750]),
-    { t: "servicio", n: "Empresa de luz", p: 150 },
-    calle("rosa", "Otavalo", 140, [10, 50, 150, 450, 625, 750]),
-    calle("rosa", "Mindo", 160, [12, 60, 180, 500, 700, 900]),
-    tren("Estación Alausí"),
-    calle("naranja", "Latacunga", 180, [14, 70, 200, 550, 750, 950]),
+    calle("rosa", "Plaza San Carlos", 140, [10, 50, 150, 450, 625, 750]),
+    { t: "servicio", n: "Compañía de Electricidad", p: 150 },
+    calle("rosa", "Avenida Estados", 140, [10, 50, 150, 450, 625, 750]),
+    calle("rosa", "Avenida Virginia", 160, [12, 60, 180, 500, 700, 900]),
+    tren("Ferrocarril Pensilvania"),
+    calle("naranja", "Plaza St. James", 180, [14, 70, 200, 550, 750, 950]),
     { t: "arca", n: "Arca comunal" },
-    calle("naranja", "Ambato", 180, [14, 70, 200, 550, 750, 950]),
-    calle("naranja", "Riobamba", 200, [16, 80, 220, 600, 800, 1000]),
+    calle("naranja", "Avenida Tennessee", 180, [14, 70, 200, 550, 750, 950]),
+    calle("naranja", "Avenida Nueva York", 200, [16, 80, 220, 600, 800, 1000]),
     { t: "libre", n: "Parada libre" },
-    calle("rojo", "Puyo", 220, [18, 90, 250, 700, 875, 1050]),
+    calle("rojo", "Avenida Kentucky", 220, [18, 90, 250, 700, 875, 1050]),
     { t: "suerte", n: "Suerte" },
-    calle("rojo", "Tena", 220, [18, 90, 250, 700, 875, 1050]),
-    calle("rojo", "Baños", 240, [20, 100, 300, 750, 925, 1100]),
-    tren("Estación Chimbacalle"),
-    calle("amarillo", "Zaruma", 260, [22, 110, 330, 800, 975, 1150]),
-    calle("amarillo", "Loja", 260, [22, 110, 330, 800, 975, 1150]),
-    { t: "servicio", n: "Empresa de agua", p: 150 },
-    calle("amarillo", "Vilcabamba", 280, [24, 120, 360, 850, 1025, 1200]),
+    calle("rojo", "Avenida Indiana", 220, [18, 90, 250, 700, 875, 1050]),
+    calle("rojo", "Avenida Illinois", 240, [20, 100, 300, 750, 925, 1100]),
+    tren("Ferrocarril B. & O."),
+    calle("amarillo", "Avenida Atlántico", 260, [22, 110, 330, 800, 975, 1150]),
+    calle("amarillo", "Avenida Ventnor", 260, [22, 110, 330, 800, 975, 1150]),
+    { t: "servicio", n: "Compañía de Agua", p: 150 },
+    calle("amarillo", "Jardines Marvin", 280, [24, 120, 360, 850, 1025, 1200]),
     { t: "policia", n: "¡A la cárcel!" },
-    calle("verde", "Cuenca", 300, [26, 130, 390, 900, 1100, 1275]),
-    calle("verde", "Guayaquil", 300, [26, 130, 390, 900, 1100, 1275]),
+    calle("verde", "Avenida Pacífico", 300, [26, 130, 390, 900, 1100, 1275]),
+    calle("verde", "Avenida Carolina del Norte", 300, [26, 130, 390, 900, 1100, 1275]),
     { t: "arca", n: "Arca comunal" },
-    calle("verde", "Quito", 320, [28, 150, 450, 1000, 1200, 1400]),
-    tren("Estación El Tambo"),
+    calle("verde", "Avenida Pensilvania", 320, [28, 150, 450, 1000, 1200, 1400]),
+    tren("Ferrocarril Short Line"),
     { t: "suerte", n: "Suerte" },
-    calle("azul", "Cotopaxi", 350, [35, 175, 500, 1100, 1300, 1500]),
+    calle("azul", "Plaza del Parque", 350, [35, 175, 500, 1100, 1300, 1500]),
     { t: "impuesto", n: "Impuesto de lujo", m: 100 },
-    calle("azul", "Galápagos", 400, [50, 200, 600, 1400, 1700, 2000]),
+    calle("azul", "El Muelle", 400, [50, 200, 600, 1400, 1700, 2000]),
   ];
   const TRENES = [5, 15, 25, 35], SERVICIOS = [12, 28], RENTA_TREN = [0, 25, 50, 100, 200];
   const CARCEL = 10, POR_SALIDA = 200, FIANZA = 50, PLATA_INICIAL = 1500, CASAS = 32, HOTELES = 12, MAX = 6;
@@ -81,8 +82,8 @@
     { x: "Avanza hasta la Salida y cobra $200.", f: "ir", c: 0 },
     { x: "Viaje sorpresa: avanza hasta {24}. Si pasas por la Salida, cobra $200.", f: "ir", c: 24 },
     { x: "Avanza hasta {11}. Si pasas por la Salida, cobra $200.", f: "ir", c: 11 },
-    { x: "Avanza hasta la estación más cercana. Si es de alguien, paga el doble del pasaje; si no, la puedes comprar.", f: "tren" },
-    { x: "¡Se te va el tren! Avanza hasta la estación más cercana. Si es de alguien, paga el doble; si no, la puedes comprar.", f: "tren" },
+    { x: "Avanza hasta el ferrocarril más cercano. Si es de alguien, paga el doble del pasaje; si no, lo puedes comprar.", f: "tren" },
+    { x: "¡Se te va el tren! Avanza hasta el ferrocarril más cercano. Si es de alguien, paga el doble; si no, lo puedes comprar.", f: "tren" },
     { x: "Avanza hasta el servicio más cercano, luz o agua. Si es de alguien, tira los dados y paga 10 veces lo que salga.", f: "servicio" },
     { x: "El banco te paga un dividendo de $50.", f: "cobra", m: 50 },
     { x: "Sales gratis de la cárcel. Guarda esta carta para cuando la necesites, o cámbiala.", f: "salvo" },
@@ -90,7 +91,7 @@
     { x: "Vas directo a la cárcel. No pasas por la Salida ni cobras $200.", f: "preso" },
     { x: "Hay que arreglar tus propiedades: paga $25 por cada casa y $100 por cada hotel.", f: "repara", m: [25, 100] },
     { x: "Multa por exceso de velocidad: paga $15.", f: "paga", m: 15 },
-    { x: "Toma el tren en {5}. Si pasas por la Salida, cobra $200.", f: "ir", c: 5 },
+    { x: "Toma el {5}. Si pasas por la Salida, cobra $200.", f: "ir", c: 5 },
     { x: "Ahora presides el directorio: paga $50 a cada persona de la mesa.", f: "acada", m: 50 },
     { x: "Tu préstamo para construir rinde sus frutos: cobra $150.", f: "cobra", m: 150 },
   ];
@@ -745,7 +746,7 @@
       S.sillas = S.sillas.filter((x) => x.ficha);
       repartir(S, azar);
     } else if (a.t === "novoy") {
-      if (k === 0 || S.sillas.length - 1 + S.compus < 2) { S.fase = "cancelada"; return; }
+      if (k === 0 || S.sillas.length - 1 + S.compus < 2) { S.fase = "cancelada"; S.cancelo = quien; return; }
       S.sillas.splice(k, 1);
       if (S.sillas.every((x) => x.ficha)) repartir(S, azar);
     } else exigir(false, "La partida todavía no empieza");
@@ -936,9 +937,22 @@
     }
     return S;
   }
+  // ¿Puede anular la partida para todos? Si en la mesa juegan una o dos personas, cualquiera de ellas; si son más, solo quien
+  // la armó (creo): las demás se retiran y el resto sigue. Antes de empezar, quien invitó.
+  function puedeCancelar(S, quien, creo) {
+    if (S.sillas) return S.fase === "espera" && S.sillas[0].id === quien;
+    const j = S.js.find((x) => x.id === quien);
+    return S.fase !== "terminada" && S.fase !== "cancelada" && !!j && j.vivo && (S.js.filter((x) => !x.bot).length <= 2 || quien === creo);
+  }
   // La jugada de una persona y, después, las de la compu. Es lo que hacen el servidor y la práctica.
+  // op: { azar, ahora, creo: el id de quien armó la mesa (para «cancelar») }
   function jugar(S, quien, a, op) {
     const azar = (op && op.azar) || Math.random, ahora = (op && op.ahora) || Date.now();
+    if (a && a.t === "cancelar") { // nadie gana y no cuenta
+      if (S.fase === "terminada" || S.fase === "cancelada") return { ok: false, por: "La partida ya terminó" };
+      if (!puedeCancelar(S, quien, op && op.creo)) return { ok: false, por: "Solo quien armó la mesa puede cancelarla para todos" };
+      return { ok: true, S: copia(S, { fase: "cancelada", cancelo: quien, tratos: [], votos: [], desde: {} }) };
+    }
     const r = aplicar(S, quien, a, azar, ahora);
     if (!r.ok) return r;
     let N = r.S;
@@ -958,7 +972,7 @@
   // A quiénes espera (ids de personas) y quién ganó, para las columnas de la base
   function resumen(S) {
     if (S.fase === "espera") return { estado: "espera", esperan: S.sillas.filter((x) => !x.ficha).map((x) => x.id), jugadores: S.sillas.map((x) => x.id), ganador: null };
-    if (S.fase === "cancelada") return { estado: "cancelada", esperan: [], jugadores: S.sillas.map((x) => x.id), ganador: null };
+    if (S.fase === "cancelada") return { estado: "cancelada", esperan: [], jugadores: (S.sillas || S.js.filter((j) => !j.bot)).map((x) => x.id), ganador: null };
     return {
       estado: S.fase === "terminada" ? "terminada" : "jugando",
       esperan: esperan(S).filter((i) => !S.js[i].bot).map((i) => S.js[i].id),
@@ -1006,7 +1020,7 @@
   const api = {
     TABLERO, GRUPOS, TRENES, SERVICIOS, RENTA_TREN, SUERTE, ARCA, CARTAS, FICHAS, COMPUS, CARCEL, FIANZA, POR_SALIDA, PLATA_INICIAL, CASAS, HOTELES, MAX, ESPERA_MAX,
     ficha, hipoteca, interes, costoLevantar, puedeSacar, comprable, lote, dueno, vivos, lotesDe, grupoDe, completo, conEdificios, cuantos, precioCasa, edificios, renta,
-    patrimonio, liquidez, esperan, problemaTrato, sitiosObra, seDisputa, enBanco, abrir, nueva, aplicar, motivo, pensar, jugarCompus, jugar, separar, juntar, resumen, vista, vistaInicial, mostrar,
+    patrimonio, liquidez, esperan, problemaTrato, sitiosObra, seDisputa, enBanco, abrir, nueva, aplicar, motivo, pensar, jugarCompus, puedeCancelar, jugar, separar, juntar, resumen, vista, vistaInicial, mostrar,
   };
   raiz.MonopolioMotor = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

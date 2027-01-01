@@ -177,8 +177,14 @@
     rendirse(b, quien) {
       if (!b || ![b.creado_por, b.rival].includes(quien) || !activa(b)) return null;
       if (b.estado === "jugando") { b.estado = "terminada"; b.ganador = b.creado_por === quien ? b.rival : b.creado_por; b.rendido = true; }
-      else b.estado = "cancelada";
+      else { b.estado = "cancelada"; b.cancelada_por = quien; }
       b.turno = null; b.actualizado_en = ahoraIso();
+      return b;
+    },
+    // anularla para los dos, aunque ya se haya disparado: no gana nadie y no cuenta
+    cancelar(b, quien) {
+      if (!b || ![b.creado_por, b.rival].includes(quien) || !activa(b)) return null;
+      b.estado = "cancelada"; b.cancelada_por = quien; b.turno = null; b.actualizado_en = ahoraIso();
       return b;
     },
     // Lo que una persona puede ver de una batalla: la fila (sin flotas) y, de las flotas, solo la suya
@@ -246,6 +252,12 @@
       async rendirse(id) {
         releer();
         const b = buscar(id), r = reglas.rendirse(b, yo);
+        if (r) persistir("batalla", reglas.fila(r));
+        return r ? reglas.fila(r) : null;
+      },
+      async cancelar(id) {
+        releer();
+        const b = buscar(id), r = reglas.cancelar(b, yo);
         if (r) persistir("batalla", reglas.fila(r));
         return r ? reglas.fila(r) : null;
       },

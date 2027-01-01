@@ -5,7 +5,7 @@
 // (batalla_avisar, uno_avisar). Los canales se llaman igual que antes, así la presencia sigue andando con la versión
 // anterior de la app mientras alguno no la actualice.
 // El Monopolio no necesita un adaptador completo (su mesa, de 2 a 6, la lleva la función `monopolio`, igual en las dos
-// apps): de aquí solo toma las ciudades del tablero de los dos y el "¡Avisarle!".
+// apps): de aquí solo toma el "¡Avisarle!".
 (() => {
   "use strict";
   // Ideas de apuesta para los dos
@@ -61,6 +61,7 @@
       async colocar(id, barcos) { return fila(conError(await sb.rpc("batalla_colocar", { p_id: id, p_barcos: barcos }))); },
       async disparar(id, celda) { return fila(conError(await sb.rpc("batalla_disparar", { p_id: id, p_celda: celda }))); },
       async rendirse(id) { return fila(conError(await sb.rpc("batalla_rendirse", { p_id: id }))); },
+      async cancelar(id) { return fila(conError(await sb.rpc("batalla_cancelar", { p_id: id }))); },
       async miFlota(id) {
         const d = conError(await sb.from("batalla_flotas").select("barcos").eq("batalla_id", id).eq("usuario_id", yoId).maybeSingle());
         return d ? d.barcos : null;
@@ -91,6 +92,7 @@
       async decir(id) { return fila(await rpc("uno_decir", { p_id: id })); },
       async pillar(id) { return fila(await rpc("uno_pillar", { p_id: id })); },
       async rendirse(id) { return fila(await rpc("uno_rendirse", { p_id: id })); },
+      async cancelar(id) { return fila(await rpc("uno_cancelar", { p_id: id })); },
       async miMano(id) {
         const d = conError(await sb.from("uno_manos").select("cartas, robada").eq("juego_id", id).eq("usuario_id", yoId).maybeSingle());
         return d ? { cartas: d.cartas || [], robada: d.robada || null } : null;
@@ -101,18 +103,9 @@
     });
   }
 
-  // Monopolio: el tablero de los dos es un viaje de Ecuador a Chile (casilla → nombre; las que no están quedan con el de
-  // siempre). Vive aquí y no en los archivos compartidos porque en el Recreo no puede aparecer nada de la pareja, ni
-  // Talca: allá el tablero sale con los nombres de siempre.
-  const CIUDADES = {
-    1: "Montañita", 3: "Salinas", 5: "Tren de Alausí", 6: "Otavalo", 8: "Mindo", 9: "Baños",
-    11: "Loja", 13: "Cuenca", 14: "Guayaquil", 15: "Aeropuerto de Quito", 16: "Quito", 18: "Vilcabamba", 19: "Galápagos",
-    21: "Arica", 23: "Iquique", 24: "San Pedro", 25: "Aeropuerto de Santiago", 26: "La Serena", 27: "Valparaíso", 29: "Viña del Mar",
-    31: "Santiago", 32: "Pucón", 34: "Chiloé", 35: "Tren a Talca", 37: "Torres del Paine", 39: "Talca",
-  };
+  // Monopolio: la mesa de los dos solos tiene avisos push (el tablero es el tradicional, igual para todas las mesas)
   function monopolio(sb) {
     return {
-      nombres: CIUDADES,
       async avisar(id) { return conError(await sb.rpc("monopolio_avisar", { p_id: id })) === true; },
     };
   }

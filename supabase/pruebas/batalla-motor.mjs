@@ -115,6 +115,11 @@ ok((await fer.historial()).length === 1, "queda en el historial (para el marcado
 const b2 = await mar.crear(null);
 ok(b2.id !== b.id && base.lista.filter((x) => x.id === b2.id).length === 1, "la batalla nueva de la otra pestaña no repite el número");
 ok((await fer.rendirse(b2.id)).estado === "cancelada", "rendirse mientras acomodan: se cancela");
+{
+  const c = await fer.crear(null), x = await mar.cancelar(c.id);
+  ok(x.estado === "cancelada" && x.ganador == null && x.cancelada_por === "mar", "cancelar: no gana nadie y queda quién fue");
+  ok(!(await fer.cancelar(c.id)) && !(await fer.activa()), "y ya no queda abierta");
+}
 const b3 = await fer.crear(null);
 await fer.colocar(b3.id, FLOTA_F); await mar.colocar(b3.id, FLOTA_M);
 const rr = await mar.rendirse(b3.id);

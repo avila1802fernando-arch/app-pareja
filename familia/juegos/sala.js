@@ -487,7 +487,7 @@
       return l;
     });
     enVivo = new Promise((fin) => {
-      const archivos = ["vivo-canal"];
+      const archivos = ["vivo-canal", "vivo-salir"];
       EN_VIVO.forEach((g) => archivos.push(`${g.id}-motor`, ...(g.mas || []), g.id));
       archivos.forEach((j, i) => {
         const s = document.createElement("script");

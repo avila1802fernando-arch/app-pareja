@@ -1,5 +1,5 @@
 -- Recreo · juegos en familia
--- Una app APARTE de Nosotros (carpeta familia/, otra URL) que usa la misma base de datos: Eli y Maritza
+-- Una app APARTE de Nosotros (carpeta familia/, otra URL) que usa la misma base de datos: Eli, Maritza y Max
 -- juegan los mismos cuatro juegos, sin nada romántico, y en el ranking ven también los récords de
 -- Fernando y Martina. Pegar completo en Supabase → SQL Editor → Run (o con la CLI: ver familia/README.md).
 -- Se puede volver a ejecutar: no borra datos. No cambia nada de Nosotros: solo agrega tablas y funciones
@@ -176,7 +176,7 @@ update public.familia_miembros set oculto = false
  where usuario_id in (select id from auth.users where email = 'martina@nosotros.invalid') and oculto;
 
 -- ========== LA FAMILIA EN NOSOTROS ==========
--- Fernando y Martina ven en su sala de juegos los récords de Eli y Maritza (lo pidió Fernando el 2026-10-25).
+-- Fernando y Martina ven en su sala de juegos los récords de Eli, Maritza y Max (lo pidió Fernando el 2026-10-25).
 -- Solo los de la familia (@familia.invalid, no ocultos) y solo para las dos cuentas de la pareja completa.
 -- El juego sale con su nombre de Nosotros ("lluvia" del Recreo = "corazones"): las reglas de puntaje son las mismas.
 create or replace function public.records_familia()

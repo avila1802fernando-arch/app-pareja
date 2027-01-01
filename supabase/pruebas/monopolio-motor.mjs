@@ -124,7 +124,7 @@ ok([0, 10, 20, 30].map((c) => T[c].t).join() === "salida,carcel,libre,policia", 
   S.lotes[1].n = 5; ok(R(S, 1, 7) === 250, "con hotel: $250");
   S.lotes[3].h = 1; ok(R(S, 3, 7) === 0, "hipotecada no cobra");
   S = dar(mesa(), 1, 5); const t = [R(S, 5, 7)]; dar(S, 1, 15); t.push(R(S, 5, 7)); dar(S, 1, 25); t.push(R(S, 5, 7)); dar(S, 1, 35); t.push(R(S, 5, 7));
-  ok(t.join() === "25,50,100,200" && R(S, 5, 7, { doble: true }) === 400, "estaciones: 25, 50, 100, 200 (y el doble con la carta)");
+  ok(t.join() === "25,50,100,200" && R(S, 5, 7, { doble: true }) === 400, "ferrocarriles: 25, 50, 100, 200 (y el doble con la carta)");
   S = dar(mesa(), 1, 12); ok(R(S, 12, 7) === 28, "un servicio: 4 veces los dados"); dar(S, 1, 28); ok(R(S, 12, 7) === 70, "los dos: 10 veces");
 }
 
@@ -133,7 +133,7 @@ ok([0, 10, 20, 30].map((c) => T[c].t).join() === "salida,carcel,libre,policia", 
   const saca = (z, k, pre = (x) => x, n = 2, tira = [3, 4]) => { const S = pre(arriba(mesa(n), z, k)); S.js[0].pos = z === "s" ? 0 : 26; return va(S, 0, { t: "tirar" }, dados(...tira)); };
   let S = saca("s", 0); ok(S.js[0].pos === 39 && S.fase === "comprar", "Suerte: avanza a la 39 y la puede comprar");
   S = saca("s", 1); ok(S.js[0].pos === 0 && S.js[0].plata === 1700, "Suerte: a la Salida, cobra $200");
-  S = saca("s", 4, (x) => dar(x, 1, 15)); ok(S.js[0].pos === 15 && plata(S) === "1450,1550", "Suerte: a la estación más cercana, paga el doble ($50)");
+  S = saca("s", 4, (x) => dar(x, 1, 15)); ok(S.js[0].pos === 15 && plata(S) === "1450,1550", "Suerte: al ferrocarril más cercano, paga el doble ($50)");
   S = saca("s", 4); ok(S.js[0].pos === 15 && S.fase === "comprar", "…y si está libre la puede comprar");
   S = saca("s", 6, (x) => dar(x, 1, 12), 2, [3, 4, 2, 4]); ok(S.js[0].pos === 12 && plata(S) === "1440,1560", "Suerte: al servicio más cercano, tira de nuevo (6) y paga 10 veces");
   S = saca("s", 9); ok(S.js[0].pos === 4 && S.js[0].plata === 1300, "Suerte: retrocede tres (cae en el impuesto)");
@@ -228,6 +228,16 @@ ok([0, 10, 20, 30].map((c) => T[c].t).join() === "salida,carcel,libre,policia", 
   ok(S.fase === "subasta" && S.sub.c === 1 && !S.js[0].vivo, "bancarrota con el banco: sus propiedades se subastan una por una");
   S = va(va(S, 1, { t: "pujar", m: 20 }), 2, { t: "pasar" }); ok(S.sub && S.sub.c === 12, "…la siguiente");
   S = va(va(S, 1, { t: "pasar" }), 2, { t: "pasar" }); ok(S.fase === "tirar" && S.turno === 1 && S.lotes[1].d === 1, "…y sigue el turno del próximo");
+  { // cancelar: nadie gana. Entre dos, cualquiera; si son más, solo quien armó la mesa
+    const id = (T, k) => T.js[k].id, pide = (T, k, creo) => M.jugar(T, id(T, k), { t: "cancelar" }, { azar: semilla(1), creo });
+    const A = mesa(2), B = mesa(3), a = pide(A, 1, id(A, 0)), x = M.resumen(a.S);
+    ok(a.ok && a.S.cancelo === id(A, 1) && x.estado === "cancelada" && x.ganador === null && !x.esperan.length && x.jugadores.length === 2, "entre dos, cualquiera puede cancelar: no gana nadie");
+    ok(!pide(B, 1, id(B, 0)).ok && pide(B, 0, id(B, 0)).ok, "entre tres, solo quien armó la mesa");
+    ok(!M.jugar(a.S, id(A, 0), { t: "cancelar" }, {}).ok && !M.jugar(A, "nadie", { t: "cancelar" }, { creo: id(A, 0) }).ok, "ni dos veces, ni alguien de afuera");
+    const C = va(mesa(4), 1, { t: "rendirse" }); ok(!pide(C, 1, id(C, 1)).ok, "quien ya se retiró no puede cancelarla");
+    const e = M.abrir({ quien: "fer", invitados: ["eli"], compus: 0 });
+    ok(!M.jugar(e, "eli", { t: "cancelar" }, { creo: "fer" }).ok && M.resumen(M.jugar(e, "fer", { t: "cancelar" }, { creo: "fer" }).S).estado === "cancelada", "antes de empezar, la cancela quien invitó");
+  }
   S = va(mesa(2), 1, { t: "rendirse" }); ok(S.fase === "terminada" && S.ganador === 0 && S.fin.por === "quiebra", "si entre dos alguien se retira, gana el otro");
   S = dar(mesa(3), 1, 1); S = va(S, 1, { t: "rendirse" }); ok(S.fase === "subasta", "si se retira uno de tres, lo suyo se subasta"); S = va(va(S, 0, { t: "pasar" }), 2, { t: "pasar" });
   ok(S.fase === "tirar" && S.turno === 0, "…y el turno sigue donde estaba");

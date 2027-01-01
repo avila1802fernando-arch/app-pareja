@@ -9,7 +9,7 @@
 //
 // Se publica con --no-verify-jwt porque la llama alguien que todavía no tiene sesión.
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY ya vienen inyectados por Supabase.
-// FAMILIA_PERMITIDOS (obligatorio): "eli,maritza". Solo esos usuarios existen; sin la lista no se crea nada.
+// FAMILIA_PERMITIDOS (obligatorio): "eli,maritza,max". Solo esos usuarios existen; sin la lista no se crea nada.
 // MAX_FAMILIA (opcional, por defecto 10): tope de cuentas de la familia.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";

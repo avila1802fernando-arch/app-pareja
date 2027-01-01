@@ -44,6 +44,7 @@ insert into auth.users values
   ('00000000-0000-0000-0000-0000000000a2', 'martina@nosotros.invalid', now()),
   ('00000000-0000-0000-0000-0000000000e1', 'eli@familia.invalid', now()),
   ('00000000-0000-0000-0000-0000000000b2', 'maritza@familia.invalid', now()),
+  ('00000000-0000-0000-0000-0000000000f6', 'max@familia.invalid', now()),
   ('00000000-0000-0000-0000-0000000000c3', 'prueba@nosotros.invalid', now()),   -- cuenta suelta, sin pareja completa
   ('00000000-0000-0000-0000-0000000000d4', 'intruso@otro.com', now()),
   ('00000000-0000-0000-0000-0000000000e5', 'sinconfirmar@familia.invalid', null);

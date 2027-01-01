@@ -30,6 +30,8 @@ create index if not exists batallas_pareja_idx on public.batallas (pareja_id, cr
 -- las de la familia (el Recreo) no son de una pareja
 alter table public.batallas alter column pareja_id drop not null;
 alter table public.batallas add column if not exists familia boolean not null default false;
+-- Quién la canceló (nadie gana y no cuenta): para contárselo a la otra persona
+alter table public.batallas add column if not exists cancelada_por uuid references auth.users(id) on delete set null;
 alter table public.batallas drop constraint if exists batallas_de_quien;
 alter table public.batallas add constraint batallas_de_quien check (familia or pareja_id is not null);
 create index if not exists batallas_familia_idx on public.batallas (least(creado_por, rival), greatest(creado_por, rival), creado_en desc) where familia;
@@ -244,7 +246,16 @@ language sql security definer set search_path = public as $$
   update public.batallas set
     estado = case when estado = 'jugando' then 'terminada' else 'cancelada' end,
     ganador = case when estado = 'jugando' then (case when creado_por = auth.uid() then rival else creado_por end) end,
+    cancelada_por = case when estado = 'colocando' then auth.uid() end,
     rendido = (estado = 'jugando'), turno = null, actualizado_en = now()
+   where id = p_id and auth.uid() in (creado_por, rival) and estado in ('colocando', 'jugando')
+  returning *;
+$$;
+
+-- Cancelar: se anula para los dos aunque ya hayan disparado. No gana nadie y no cuenta en el marcador.
+create or replace function public.batalla_cancelar(p_id uuid) returns public.batallas
+language sql security definer set search_path = public as $$
+  update public.batallas set estado = 'cancelada', cancelada_por = auth.uid(), turno = null, actualizado_en = now()
    where id = p_id and auth.uid() in (creado_por, rival) and estado in ('colocando', 'jugando')
   returning *;
 $$;
@@ -285,6 +296,7 @@ revoke all on function public.batalla_retar(uuid, text) from public, anon;
 revoke all on function public.batalla_colocar(uuid, jsonb) from public, anon;
 revoke all on function public.batalla_disparar(uuid, int) from public, anon;
 revoke all on function public.batalla_rendirse(uuid) from public, anon;
+revoke all on function public.batalla_cancelar(uuid) from public, anon;
 revoke all on function public.batalla_flota_rival(uuid) from public, anon;
 revoke all on function public.batalla_avisar(uuid) from public, anon;
 grant execute on function public.batalla_crear(text) to authenticated;
@@ -292,6 +304,7 @@ grant execute on function public.batalla_retar(uuid, text) to authenticated;
 grant execute on function public.batalla_colocar(uuid, jsonb) to authenticated;
 grant execute on function public.batalla_disparar(uuid, int) to authenticated;
 grant execute on function public.batalla_rendirse(uuid) to authenticated;
+grant execute on function public.batalla_cancelar(uuid) to authenticated;
 grant execute on function public.batalla_flota_rival(uuid) to authenticated;
 grant execute on function public.batalla_avisar(uuid) to authenticated;
 

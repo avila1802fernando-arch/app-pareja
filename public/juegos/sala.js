@@ -180,7 +180,7 @@
     const y = yo(), o = elOtro();
     let desde;
     try { desde = X.aIso(X.diaHoy() + "T00:00", X.miTz()); } catch (e) { desde = new Date(Date.now() - 86400000).toISOString(); }
-    // Los récords de la familia (Eli y Maritza juegan en el Recreo, la app de juegos aparte). Va por su cuenta:
+    // Los récords de la familia (Eli, Maritza y Max juegan en el Recreo, la app de juegos aparte). Va por su cuenta:
     // si la base todavía no tiene records_familia, la tarjeta simplemente no aparece.
     X.sb.rpc("records_familia").then(({ data, error }) => {
       if (error && !/could not find the function|does not exist/i.test(error.message || "") && error.code !== "PGRST202") return;
@@ -278,15 +278,15 @@
     rec.append(nodo("h2", null, "Últimas partidas"));
     S.recientes = nodo("ul"); rec.append(S.recientes);
 
-    // récords de la familia (Eli y Maritza, desde el Recreo)
+    // récords de la familia (Eli, Maritza y Max, desde el Recreo)
     S.familia = nodo("section", "log j-familia"); S.familia.hidden = true;
     S.familia.append(nodo("h2", null, "Récords de la familia 🎮"),
-      nodo("p", "small-note", "Eli y Maritza juegan estos mismos juegos en el Recreo, con las mismas reglas: sus marcas se comparan con las de ustedes."));
+      nodo("p", "small-note", "Eli, Maritza y Max juegan estos mismos juegos en el Recreo, con las mismas reglas: sus marcas se comparan con las de ustedes."));
     S.familiaLista = nodo("ul"); S.familia.append(S.familiaLista);
     dos.append(p, rec, S.familia);
   }
 
-  // El mejor de Eli y de Maritza en cada juego; 👑 si es más que el récord de los dos
+  // El mejor de cada persona del Recreo en cada juego; 👑 si es más que el récord de los dos
   function pintarFamilia() {
     if (!S || !S.familia) return;
     const ul = S.familiaLista;
@@ -800,7 +800,7 @@
       return l;
     });
     enVivo = new Promise((fin) => {
-      const archivos = ["vivo-canal", "vivo-pareja"].concat(...EN_VIVO.map((g) => [`${g.id}-motor`].concat(g.mas || [], g.id)));
+      const archivos = ["vivo-canal", "vivo-salir", "vivo-pareja"].concat(...EN_VIVO.map((g) => [`${g.id}-motor`].concat(g.mas || [], g.id)));
       archivos.forEach((j, i) => {
         const s = document.createElement("script");
         s.src = `/juegos/${j}.js`; s.async = false;
@@ -918,8 +918,8 @@
 
   // Solo para probar en el computador sin iniciar sesión: NosotrosJuegos.probar("vuelo", { marcador: { vuelo: [1200, 1800] } })
   // Los juegos en vivo, en dos pestañas: probar("uno") en una y probar("uno", { soy: "otro" }) en la otra (el lado de tu
-  // pareja); igual con "batalla" y "monopolio". En «Otros» salen Eli y Maritza de mentira (sin nadie del otro lado: jugar
-  // con ellas se prueba en el modo prueba del Recreo); { otros: false } los saca.
+  // pareja); igual con "batalla" y "monopolio". En «Otros» salen Eli, Maritza y Max de mentira (sin nadie del otro lado:
+  // jugar con la familia se prueba en el modo prueba del Recreo); { otros: false } los saca.
   function probar(id, op = {}) {
     prueba = true;
     const hoy = new Date().toISOString().slice(0, 10);
@@ -942,6 +942,7 @@
     delRecreo = op.otros === false ? [] : [
       { id: "eli", nombre: "Eli", avatar: "🦋", color: "uva", grupo: "otros", enlace: RECREO },
       { id: "maritza", nombre: "Maritza", avatar: "🌺", color: "coral", grupo: "otros", enlace: RECREO },
+      { id: "max", nombre: "Max", avatar: "🚀", color: "hoja", grupo: "otros", enlace: RECREO },
     ];
     montarSala(); S.entraEn = Date.now(); pintarSala();
     const vivo = EN_VIVO.find((g) => g.id === id);

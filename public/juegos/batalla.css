@@ -79,6 +79,54 @@
 .bn-av{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
   font-size:1rem;line-height:1;background:var(--t,#fff);box-shadow:inset 0 0 0 2.5px var(--av,#3B82F6)}
 
+/* una partida abierta en la lista, con su «Salir» al lado; y la barra de arriba de la mesa */
+.bn-con-salir{display:flex;align-items:stretch;gap:8px}
+.bn .bn-con-salir .bn-persona{flex:1 1 auto;flex-wrap:wrap;width:auto;min-width:0}
+/* (al lado va el botón: cómo va la partida pasa a su propia línea, para que el nombre se lea entero) */
+.bn .bn-con-salir .bn-persona-txt{flex:1 1 calc(100% - 130px)}
+.bn .bn-con-salir .bn-chip-estado{margin-left:auto;max-width:100%}
+.bn .bn-salir,.bn .bn-otra{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;min-height:44px;margin:0;padding:0 14px;border-radius:999px;background:var(--card);color:var(--v-tinta);
+  border:2px solid var(--v-linea);box-shadow:none;font:inherit;font-size:.82rem;font-weight:800;line-height:1.15;cursor:pointer;transition:transform var(--t-rapido) var(--salida),border-color var(--t-medio) var(--salida)}
+.bn .bn-salir:active,.bn .bn-otra:active{transform:scale(.96);box-shadow:none}
+@media (hover:hover){.bn .bn-salir:hover{border-color:var(--fuego)}.bn .bn-otra:hover{border-color:var(--j-a)}}
+.bn-salir svg{flex:none;width:21px;height:21px;fill:none;stroke:var(--fuego);stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.bn .bn-con-salir .bn-salir{width:54px;padding:0;border-radius:18px}
+.bn-partida{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%;max-width:400px}
+.bn .bn-otra{margin-right:auto;color:var(--j-tx);text-align:left}
+.bn-cuerpo>.bn-partida{margin-top:0}
+.bn-cuerpo>.bn-partida+*{margin-top:auto}
+
+/* la hoja de «Salir» (vivo-salir.js); mientras está abierta, los avisos salen arriba para no tapar sus botones */
+.vs-abierta #toast{top:calc(72px + env(safe-area-inset-top));bottom:auto}
+.vs-velo{position:absolute;z-index:30;top:0;right:0;bottom:0;left:0;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:rgba(13,24,40,.52);animation:vs-velo .2s}
+@keyframes vs-velo{from{opacity:0}}
+.vs-hoja{display:flex;flex-direction:column;align-items:stretch;gap:9px;width:100%;max-width:440px;max-height:100%;overflow:auto;overscroll-behavior:contain;padding:20px 16px 12px;border-radius:28px;
+  background:var(--card);color:var(--v-tinta);border:2px solid var(--v-linea);box-shadow:0 -14px 50px -20px rgba(0,0,0,.6);text-align:center;animation:vs-sube .3s cubic-bezier(.2,.9,.3,1)}
+.vs-hoja>*{flex:none}
+@keyframes vs-sube{from{transform:translateY(44px);opacity:0}}
+.vs-hoja .vs-titulo{margin:0 0 3px;font-family:var(--v-num);font-weight:600;font-size:1.34rem;line-height:1.15;color:var(--v-tinta);overflow-wrap:anywhere}
+.vs-texto,.vs-nota{margin:0 auto 4px;max-width:34ch;font-size:.94rem;line-height:1.45;color:var(--v-suave)}
+.vs-nota{font-size:.82rem}
+.bn .vs-op{display:flex;align-items:center;gap:13px;width:100%;min-height:64px;margin:0;padding:9px 14px 9px 10px;border-radius:19px;background:var(--card);color:var(--v-tinta);border:2px solid var(--v-linea);box-shadow:none;
+  font:inherit;text-align:left;cursor:pointer;transition:transform var(--t-rapido) var(--salida),border-color var(--t-medio) var(--salida)}
+.bn .vs-op:active{transform:scale(.98);box-shadow:none}
+@media (hover:hover){.bn .vs-op:hover{border-color:var(--j-a)}}
+.vs-icono{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:15px;color:var(--j-tx);background:var(--v-capa);background:color-mix(in srgb,var(--j-a) 17%,var(--card))}
+.vs-icono svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vs-op.rendirse .vs-icono,.vs-op.cancelar .vs-icono,.vs-op.quitar .vs-icono,.vs-icono.grande{color:var(--fuego);background:var(--v-capa);background:color-mix(in srgb,var(--fuego) 13%,var(--card))}
+.vs-icono.grande{align-self:center;width:58px;height:58px;border-radius:20px}
+.vs-icono.grande svg{width:31px;height:31px}
+.vs-op-txt{flex:1 1 auto;display:flex;flex-direction:column;gap:2px;min-width:0;line-height:1.25}
+.vs-op-txt b{font-family:var(--v-num);font-weight:600;font-size:1.07rem}
+.vs-op-txt small{font-size:.82rem;font-weight:600;color:var(--v-suave)}
+.bn .vs-hoja .bn-enlace,.bn .vs-hoja .bn-secundario{align-self:center;min-height:44px;margin:0}
+.bn .vs-hoja .bn-secundario{width:100%;max-width:none}
+.bn .vs-si{min-height:52px;margin:6px 0 0;padding:0 18px;border:0;border-radius:18px;background:#cf2c52;color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);font-family:var(--v-num);font-weight:600;font-size:1.07rem;cursor:pointer}
+.bn .vs-si:active{transform:scale(.98)}
+.bn .vs-hoja button[disabled]{opacity:.6;cursor:default}
+@media (min-height:760px) and (min-width:700px){.vs-velo{align-items:center}}
+@media (prefers-reduced-motion:reduce){.vs-velo,.vs-hoja{animation:none}}
+
 /* la apuesta: "Quien pierde…" en una notita */
 .bn-caja{width:100%;max-width:360px;display:flex;flex-direction:column;gap:6px;text-align:left}
 .bn-caja label{font-size:.86rem;font-weight:700;color:var(--v-tinta)}

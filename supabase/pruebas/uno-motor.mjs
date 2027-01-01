@@ -129,6 +129,14 @@ ok(j2.manos.mar.length === 3 && j2.pozo.length === 0 && j2.baraja.length === 4, 
 ok((await mar.rendirse(p2.id)).ganador === "fer", "rendirse con la partida empezada: gana el otro");
 const p3 = await fer.crear(null);
 ok((await fer.rendirse(p3.id)).estado === "cancelada", "sin ninguna carta jugada, rendirse cancela");
+{
+  const c = await fer.crear(null);
+  poner(base.lista[0], { fer: ["r1", "r5"], mar: ["a1"], arriba: "r7", turno: "fer", mazo: ["z1"], pozo: [] });
+  await fer.jugar(c.id, "r1");
+  const x = await mar.cancelar(c.id);
+  ok(x.estado === "cancelada" && x.ganador == null && x.cancelada_por === "mar" && !x.rendido, "cancelar en pleno juego: no gana nadie");
+  ok(!(await fer.cancelar(c.id)) && !(await fer.activa()), "y ya no queda abierta");
+}
 
 // ---------- contra la compu ----------
 const solo = { lista: [] };

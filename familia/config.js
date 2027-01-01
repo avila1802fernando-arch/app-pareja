@@ -7,6 +7,7 @@ window.RECREO_CONFIG = {
   FAMILIA: [
     { usuario: "eli", nombre: "Eli", avatar: "🦋", color: "uva" },
     { usuario: "maritza", nombre: "Maritza", avatar: "🌺", color: "coral" },
+    { usuario: "max", nombre: "Max", avatar: "🚀", color: "hoja" },
   ],
   // Entran con su cuenta de siempre (usuario@nosotros.invalid)
   YA_TIENEN_CUENTA: ["fernando", "martina"],

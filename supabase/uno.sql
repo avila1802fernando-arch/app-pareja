@@ -41,6 +41,8 @@ alter table public.unos alter column pareja_id drop not null;
 alter table public.unos add column if not exists familia boolean not null default false;
 alter table public.unos drop constraint if exists unos_de_quien;
 alter table public.unos add constraint unos_de_quien check (familia or pareja_id is not null);
+-- Quién la canceló (nadie gana y no cuenta): para contárselo a la otra persona
+alter table public.unos add column if not exists cancelada_por uuid references auth.users(id) on delete set null;
 create index if not exists unos_familia_idx on public.unos (least(creado_por, rival), greatest(creado_por, rival), creado_en desc) where familia;
 
 -- La mano de cada uno. Solo la lee su dueño. `robada`: la que acaba de robar (después de robar, solo puede jugar esa).
@@ -367,7 +369,16 @@ language sql security definer set search_path = public as $$
   update public.unos set
     estado = case when jugadas > 0 then 'terminada' else 'cancelada' end,
     ganador = case when jugadas > 0 then (case when creado_por = auth.uid() then rival else creado_por end) end,
+    cancelada_por = case when jugadas = 0 then auth.uid() end,
     rendido = (jugadas > 0), turno = null, robo = null, uno_pendiente = null, actualizado_en = now()
+   where id = p_id and auth.uid() in (creado_por, rival) and estado = 'jugando'
+  returning *;
+$$;
+
+-- Cancelar: se anula para los dos aunque ya hayan jugado. No gana nadie y no cuenta en el marcador.
+create or replace function public.uno_cancelar(p_id uuid) returns public.unos
+language sql security definer set search_path = public as $$
+  update public.unos set estado = 'cancelada', cancelada_por = auth.uid(), turno = null, robo = null, uno_pendiente = null, actualizado_en = now()
    where id = p_id and auth.uid() in (creado_por, rival) and estado = 'jugando'
   returning *;
 $$;
@@ -425,6 +436,7 @@ revoke all on function public.uno_pasar(uuid) from public, anon;
 revoke all on function public.uno_decir(uuid) from public, anon;
 revoke all on function public.uno_pillar(uuid) from public, anon;
 revoke all on function public.uno_rendirse(uuid) from public, anon;
+revoke all on function public.uno_cancelar(uuid) from public, anon;
 revoke all on function public.uno_mano_rival(uuid) from public, anon;
 revoke all on function public.uno_avisar(uuid) from public, anon;
 grant execute on function public.uno_crear(text) to authenticated;
@@ -435,6 +447,7 @@ grant execute on function public.uno_pasar(uuid) to authenticated;
 grant execute on function public.uno_decir(uuid) to authenticated;
 grant execute on function public.uno_pillar(uuid) to authenticated;
 grant execute on function public.uno_rendirse(uuid) to authenticated;
+grant execute on function public.uno_cancelar(uuid) to authenticated;
 grant execute on function public.uno_mano_rival(uuid) to authenticated;
 grant execute on function public.uno_avisar(uuid) to authenticated;
 

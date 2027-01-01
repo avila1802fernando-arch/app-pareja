@@ -190,6 +190,7 @@
       async colocar(id, barcos) { return fila(conError(await sb.rpc("batalla_colocar", { p_id: id, p_barcos: barcos }))); },
       async disparar(id, celda) { return fila(conError(await sb.rpc("batalla_disparar", { p_id: id, p_celda: celda }))); },
       async rendirse(id) { return fila(conError(await sb.rpc("batalla_rendirse", { p_id: id }))); },
+      async cancelar(id) { return fila(conError(await sb.rpc("batalla_cancelar", { p_id: id }))); },
       async miFlota(id) {
         const d = conError(await sb.from("batalla_flotas").select("barcos").eq("batalla_id", id).eq("usuario_id", yoId).maybeSingle());
         return d ? d.barcos : null;
@@ -412,7 +413,7 @@
     else if (antes.estado === "colocando" && f.estado === "jugando") toast(f.turno === yo() ? `⚓ ¡Empezó la batalla con ${o}! Disparas tú primero 🎯` : `⚓ ¡Empezó la batalla naval con ${o}!`);
     else if (f.estado === "jugando" && f.turno === yo() && antes.turno !== yo()) { toast(`🎯 Te toca disparar en la batalla con ${o}`); vibrar([40, 30, 40]); }
     else if (f.estado === "terminada" && antes.estado === "jugando") toast(f.ganador === yo() ? `🏆 ¡Le ganaste la batalla naval a ${o}!${f.rendido ? ` Se rindió` : ""}` : `${o} ganó la batalla naval 😏 ¿Revancha?`);
-    else if (f.estado === "cancelada") toast(`El reto de batalla naval con ${o} quedó cancelado`);
+    else if (f.estado === "cancelada" && f.cancelada_por !== yo()) toast(antes.estado === "jugando" ? `${o} canceló la batalla naval: no ganó nadie` : `El reto de batalla naval con ${o} quedó cancelado`);
   }
   function alLlegarVista(tipo, f) {
     if (E.cola) { E.cola.push([tipo, f]); return; } // cargando: se aplica al terminar
@@ -538,6 +539,7 @@
   }
   function cerrar() {
     if (!V || V.raiz.hidden) return;
+    window.VivoSalir.cerrar();
     soltarPresencia();
     V.raiz.hidden = true;
     document.body.classList.remove("con-juego");
@@ -575,7 +577,8 @@
   };
   // ---------- 0 · ¿con quién juegas? ----------
   PINTAR.lobby = () => {
-    const c = V.cuerpo, propias = todas().filter((m) => m.rival.grupo !== "otros"), otros = todas().filter((m) => m.rival.grupo === "otros");
+    const c = V.cuerpo, mias = todas().filter((m) => enCurso(m.resumen.activa)).sort((a, b) => estado(b).nivel - estado(a).nivel), resto = todas().filter((m) => mias.indexOf(m) < 0);
+    const propias = resto.filter((m) => m.rival.grupo !== "otros"), otros = resto.filter((m) => m.rival.grupo === "otros");
     c.append(nodo("p", "jv-ojo", "En vivo · cada uno en su teléfono"));
     c.append(nodo("h3", "jv-h", "¿Con quién juegas? ⚓"));
     const fila = (m) => {
@@ -586,15 +589,71 @@
       b.setAttribute("aria-label", `${m.rival.nombre}: ${e.t1}.${marcador ? ` ${marcador}.` : ""}`);
       return b;
     };
+    // las que están abiertas van primero, cada una con su «Salir»
+    if (mias.length) {
+      c.append(nodo("p", "bn-grupo", mias.length > 1 ? "Tus batallas" : "Tu batalla"));
+      const l = nodo("div", "bn-personas");
+      mias.forEach((m) => { const d = nodo("div", "bn-con-salir"); d.append(fila(m), botonSalir(m, true)); l.append(d); });
+      c.append(l);
+      if (resto.length) c.append(nodo("p", "bn-grupo", "Jugar también con"));
+    }
     if (propias.length) { const l = nodo("div", "bn-personas"); propias.forEach((m) => l.append(fila(m))); c.append(l); }
     if (otros.length) {
-      c.append(nodo("p", "bn-grupo", propias.length ? "Otros · del Recreo" : "Del Recreo"));
+      if (propias.length || !mias.length) c.append(nodo("p", "bn-grupo", propias.length ? "Otros · del Recreo" : "Del Recreo"));
       const l = nodo("div", "bn-personas"); otros.forEach((m) => l.append(fila(m))); c.append(l);
     }
     c.append(boton(CL().secundario, "Practicar contra la compu 🤖", () => abrir("compu"), "practicar"));
   };
   function elegir(rivalId) { if (vistaAbierta()) abrir("vivo", rivalId); }
   const linkOtraPersona = () => (varios() && E.modo === "vivo" ? boton(CL().enlace, "← Jugar con otra persona", () => abrir("vivo"), "otra-persona") : null);
+
+  // ---------- salir de una batalla ----------
+  // «Salir» está arriba de la batalla y al lado de cada una de «Tus batallas»: se puede dejar guardada, jugar con otra
+  // persona sin perderla, rendirse o cancelarla para los dos (vivo-salir.js muestra la hoja).
+  const batallaDe = (m) => (E && E.mesaRef === m && E.batalla ? E.batalla : m.resumen.activa);
+  function botonSalir(m, solo) {
+    const b = boton("bn-salir", solo ? null : "Salir", () => abrirSalir(m), solo ? `salir-${m.rival.id}` : "salir-partida");
+    b.insertAdjacentHTML("beforeend", window.VivoSalir.PUERTA);
+    b.setAttribute("aria-label", `Salir de la batalla con ${m.rival.nombre}`);
+    return b;
+  }
+  function barraPartida() {
+    if (E.modo !== "vivo") return;
+    const d = nodo("div", "bn-partida");
+    if (varios()) d.append(boton("bn-otra", "Jugar con otra persona", () => abrir("vivo"), "otra-persona"));
+    d.append(botonSalir(E.mesaRef));
+    V.cuerpo.append(d);
+  }
+  function abrirSalir(m, directo) {
+    const b = batallaDe(m), o = m.rival.nombre, aqui = E.mesaRef === m;
+    if (!enCurso(b)) { refrescar(m); return; }
+    const reto = b.estado === "colocando", mio = b.creado_por === yo(), op = [];
+    op.push(aqui ? { id: "seguir", t: "Seguir después", d: "La batalla queda guardada, tal como está.", fn: () => salir() }
+      : { id: "seguir", t: "Entrar a jugar", d: estado(m).t1, fn: () => abrir("vivo", m.rival.id) });
+    if (aqui && varios()) op.push({ id: "otra", t: "Jugar con otra persona", d: "Esta queda guardada: puedes tener una con cada uno.", fn: () => abrir("vivo") });
+    if (!reto) op.push({ id: "rendirse", t: "Rendirme", d: `Gana ${o}.`, fn: () => dejar(m, b, "rendirse"), seguro: { t: "¿Te rindes?", d: `${mayus(o)} gana la batalla y cuenta en el marcador.`, si: "Sí, me rindo" } });
+    op.push({ id: "cancelar", t: reto ? (mio ? "Cancelar el reto" : "Rechazar el reto") : "Cancelar la batalla", d: reto ? "Todavía nadie dispara." : "Se acaba para los dos y no gana nadie.", fn: () => dejar(m, b, "cancelar"),
+      seguro: reto ? { t: mio ? `¿Cancelar el reto a ${o}?` : `¿Rechazar el reto de ${o}?`, d: "Después pueden empezar otra cuando quieran.", si: mio ? "Sí, cancelar el reto" : "Sí, rechazarlo" }
+        : { t: "¿Cancelar la batalla?", d: `No gana nadie y no cuenta en el marcador. A ${o} le va a salir que la cancelaste.`, si: "Sí, cancelarla" } });
+    window.VivoSalir({ raiz: V.raiz, clases: CL(), titulo: `Tu batalla con ${o}`, opciones: op, directo, volver: aqui ? "Volver a la batalla" : "Volver" });
+  }
+  // como: "rendirse" o "cancelar" (las funciones de cada adaptador). false: no se pudo, la hoja se queda
+  async function dejar(m, b, como) {
+    const e = E, aqui = E.mesaRef === m;
+    let r = null;
+    try { r = await m.ad[como](b.id); } catch (er) { toast("No se pudo. Revisa tu conexión."); return false; }
+    if (!r) toast("Esa batalla ya había terminado");
+    else if (r.estado === "cancelada") toast(b.estado === "jugando" ? "Batalla cancelada: no ganó nadie" : "Listo, el reto quedó cancelado");
+    if (m.resumen.activa && m.resumen.activa.id === b.id) m.resumen.activa = null;
+    if (r && r.estado === "terminada" && !m.resumen.historial.some((h) => h.id === r.id)) m.resumen.historial = [r].concat(m.resumen.historial);
+    cambio();
+    if (E !== e) return true;
+    if (!aqui) { refrescar(m); pintar(); }
+    else if (r && r.estado === "terminada") ponerBatalla(r);
+    else if (varios()) abrir("vivo");
+    else irAlReto(false, "");
+    return true;
+  }
   // Practicando con la compu, si una batalla de verdad te espera, se ofrece volver
   function avisoDesdeCompu() {
     const m = todas().find((x) => estado(x).nivel === 3);
@@ -650,6 +709,7 @@
   PINTAR.colocar = () => {
     const c = V.cuerpo, b = E.batalla, o = nombreOtro();
     if (!E.borrador) E.borrador = E.miFlota ? E.miFlota.map((x) => x.slice()) : M.flotaAlAzar();
+    barraPartida();
     c.append(nodo("p", "jv-ojo", "En secreto 🤫"));
     c.append(nodo("h3", "jv-h", E.editando ? "Cambia tu flota" : "Acomoda tu flota"));
     if (b.apuesta && E.modo === "vivo") c.append(apuestaVer(`Se juegan: «${b.apuesta}»`));
@@ -680,7 +740,7 @@
     }
     if (E.editando) c.append(boton(CL().enlace, "Dejarla como estaba", () => { E.editando = false; E.borrador = null; E.seleccion = null; pintar(); }, "dejar"));
     else if (E.modo === "compu") c.append(boton(CL().enlace, "Volver", () => abrir("vivo"), "volver"));
-    else c.append(boton(CL().enlace, b.creado_por === yo() ? "Cancelar el reto" : "Rechazar el reto", () => cancelar(), "cancelar"));
+    else c.append(boton(CL().enlace, b.creado_por === yo() ? "Cancelar el reto" : "Rechazar el reto", () => abrirSalir(E.mesaRef, "cancelar"), "cancelar"));
   };
   function mini(n) {
     const s = nodo("span", "bn-mini"); s.style.setProperty("--n", n); s.setAttribute("aria-hidden", "true");
@@ -736,19 +796,11 @@
       pintar();
     }
   }
-  async function cancelar() {
-    const e = E, rechazo = E.batalla.creado_por !== yo(), o = E.rival.nombre;
-    if (!confirm(rechazo ? `¿Rechazar el reto de ${o}?` : `¿Cancelar el reto a ${o}?`)) return;
-    try { await E.mesa.rendirse(E.batalla.id); } catch (er) { if (E === e) toast("No se pudo cancelar. Revisa tu conexión."); return; }
-    if (E !== e) return;
-    E.mesaRef.resumen.activa = null;
-    cambio();
-    irAlReto(false, "");
-  }
 
   // ---------- 2b · esperando al otro ----------
   PINTAR.espera = () => {
     const c = V.cuerpo, b = E.batalla, o = nombreOtro(), vivo = E.modo === "vivo", presente = vivo && E.mesaRef.presente;
+    barraPartida();
     c.append(nodo("p", "jv-ojo", "Tu flota está lista ⚓"));
     c.append(nodo("h3", "jv-h", `Esperando a que ${o} acomode la suya…`));
     c.append(nodo("p", "bn-texto", presente ? `${mayus(o)} está en la batalla, acomodando sus barcos 👀` : `Puedes salir y volver cuando quieras: ${E.mesa.avisar ? "te avisamos apenas empiece." : "la batalla te espera."}`));
@@ -758,9 +810,7 @@
     c.append(boton(CL().secundario, "Cambiar mi flota", () => { E.editando = true; E.borrador = E.miFlota.map((x) => x.slice()); pintar(); }, "cambiar"));
     if (!vivo) return; // (contra la compu no se espera: acomoda su flota al tiro)
     c.append(boton(CL().secundario, "Mientras, practicar contra la compu 🤖", () => abrir("compu"), "practicar"));
-    c.append(boton(CL().enlace, b.creado_por === yo() ? "Cancelar el reto" : "Rechazar el reto", () => cancelar(), "cancelar"));
-    const otra = linkOtraPersona();
-    if (otra) c.append(otra);
+    c.append(boton(CL().enlace, b.creado_por === yo() ? "Cancelar el reto" : "Rechazar el reto", () => abrirSalir(E.mesaRef, "cancelar"), "cancelar"));
   };
   // "¡Avisarle!": con push si esta mesa lo tiene (una por minuto); si no, por WhatsApp (o lo que el teléfono ofrezca)
   function botonAvisar(texto) {
@@ -804,6 +854,7 @@
   }
   PINTAR.juego = () => {
     const c = V.cuerpo, b = E.batalla, o = nombreOtro(), mia = b.turno === yo(), presente = E.modo === "vivo" && E.mesaRef.presente;
+    barraPartida();
     // los dos: cuántos barcos le quedan a cada uno y a quién le toca
     const quedanMios = E.miFlota ? M.hundidos(E.miFlota, susDisparos().map((d) => d.celda)).filter((x) => !x).length : TAMANOS.length;
     const quedanSuyos = TAMANOS.length - hundidosDe(misDisparos()).length;
@@ -837,9 +888,7 @@
     } else if (mia) c.append(principal("Ir a disparar 🎯", () => { E.vista = "su"; pintar(); }, "ir"));
     c.append(flotaEstado());
     if (b.apuesta && E.modo === "vivo") c.append(nodo("p", "bn-nota", `Se juegan: «${b.apuesta}»`));
-    c.append(boton(CL().enlace, "Rendirme 🏳️", () => rendirse(), "rendirse"));
-    const otra = linkOtraPersona();
-    if (otra && !mia) c.append(otra);
+    if (E.modo === "compu") c.append(boton(CL().enlace, "Rendirme 🏳️", () => rendirse(), "rendirse"));
   };
   function lado(persona, nombre, quedan, leToca, enLinea) {
     const s = nodo("div", `bn-lado${leToca ? " toca" : ""}${enLinea ? " en-linea" : ""}`);
@@ -949,17 +998,17 @@
     }
     pintar();
   }
-  async function rendirse() {
-    if (!confirm(E.modo === "compu" ? "¿Te rindes ante la compu?" : `¿Te rindes? ${mayus(E.rival.nombre)} gana la batalla.`)) return;
-    const e = E;
-    try { const r = await E.mesa.rendirse(E.batalla.id); if (E === e && r) ponerBatalla(r); }
-    catch (er) { if (E === e) toast("No se pudo. Revisa tu conexión."); }
+  async function rendirse() { // (ante la compu; con alguien de verdad es la hoja de «Salir»)
+    if (!confirm("¿Te rindes ante la compu?")) return;
+    const e = E, r = await E.mesa.rendirse(E.batalla.id);
+    if (E === e && r) ponerBatalla(r);
   }
 
   // ---------- 4 · el final ----------
   async function terminar() {
     const e = E, b = E.batalla;
     E.apuntada = null; E.ocupado = false; E.vista = "su";
+    window.VivoSalir.cerrar(); // (terminó con la hoja de «Salir» abierta)
     if (b.estado === "terminada") {
       const gane = b.ganador === yo();
       if (gane) { SON.gana(); vibrar([60, 40, 60, 40, 220]); if (ctx.lluvia) setTimeout(() => ctx.lluvia(e.modo === "compu" ? "⚓" : "🏆", 16), 500); }
@@ -979,8 +1028,11 @@
     const c = V.cuerpo, b = E.batalla, o = nombreOtro(), conCompu = E.modo === "compu";
     if (b.estado === "cancelada") {
       c.append(nodo("p", "jv-ojo", "Batalla naval"));
-      c.append(nodo("h3", "jv-h", "El reto quedó cancelado"));
+      c.append(nodo("h3", "jv-h", b.listos.length > 1 ? "La batalla quedó cancelada" : "El reto quedó cancelado"));
+      if (b.listos.length < 2) { if (b.cancelada_por) c.append(nodo("p", "bn-texto", b.cancelada_por === yo() ? "Lo cancelaste." : `Lo canceló ${o}.`)); }
+      else c.append(nodo("p", "bn-texto", `${b.cancelada_por === yo() ? "La cancelaste" : `La canceló ${o}`}: no ganó nadie y no cuenta en el marcador.`));
       c.append(principal(conCompu ? "Otra práctica 🤖" : `Retar a ${E.rival.nombre} ⚓`, () => (conCompu ? nuevaPractica() : irAlReto(false, "")), "otra"));
+      const otraP = linkOtraPersona(); if (otraP) c.append(otraP);
       c.append(boton(CL().enlace, "Volver a los juegos", () => salir(), "salir"));
       return;
     }
@@ -1104,7 +1156,7 @@
       let b = await E.mesa.activa();
       if (!b && enCurso(antes)) {
         b = (await E.mesa.historial()).find((h) => h.id === antes.id) || null; // ya terminó
-        if (!b) { if (E === e && !E.cola) recargar(); return; } // o la cancelaron: como al abrirla de nuevo
+        if (!b) { if (E === e && !E.cola) { window.VivoSalir.cerrar(); toast(`La batalla con ${m.rival.nombre} quedó cancelada`); recargar(); } return; } // o la cancelaron
       }
       if (E !== e || E.cola || !b) return;
       const a = E.batalla;

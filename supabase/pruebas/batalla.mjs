@@ -177,5 +177,17 @@ ok((await fila("fer", "select * from public.batalla_crear(null)")).familia === f
 await db.query("update public.batallas set actualizado_en = now() - interval '13 hours' where id = $1", [fb2.id]);
 ok((await fila("fer", "select * from public.batalla_retar($1)", [uid("eli")])).id !== fb2.id, "la de familia abandonada (12 h) también se cancela sola");
 
+// ---------- cancelar en pleno juego ----------
+{ // en plena batalla: cancelar no le da el triunfo a nadie
+  const c = await fila("fer", "select * from public.batalla_crear(null)");
+  await como("fer", "select public.batalla_colocar($1, $2::jsonb)", [c.id, JSON.stringify(FLOTA_F)]);
+  await como("mar", "select public.batalla_colocar($1, $2::jsonb)", [c.id, JSON.stringify(FLOTA_M)]);
+  ok(!(await fila("eli", "select * from public.batalla_cancelar($1)", [c.id])).id, "alguien de afuera no puede cancelar una batalla ajena");
+  const x = await fila("mar", "select * from public.batalla_cancelar($1)", [c.id]);
+  ok(x.estado === "cancelada" && x.ganador === null && !x.rendido && x.turno === null && x.cancelada_por === uid("mar"), "Martina cancela en plena batalla: no gana nadie y queda anotado quién fue");
+  ok(!(await fila("fer", "select * from public.batalla_cancelar($1)", [c.id])).id, "una cancelada no se vuelve a cancelar");
+  ok((await fila("fer", "select public.batalla_flota_rival($1) f", [c.id])).f === null, "y la flota del otro sigue siendo secreta");
+}
+
 console.log(fallas ? `\n${fallas} PRUEBA(S) FALLARON` : "\nTodo bien ✓");
 process.exit(fallas ? 1 : 0);

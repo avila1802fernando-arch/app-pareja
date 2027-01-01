@@ -127,7 +127,7 @@
   };
 
   // ---------- adaptadores: la misma forma para la base, la mesa entre pestañas y la compu ----------
-  // activa, historial, crear, jugar, robar, pasar, decir, pillar, rendirse, miMano, manoRival, jugadas; escuchar(fn)
+  // activa, historial, crear, jugar, robar, pasar, decir, pillar, rendirse, cancelar, miMano, manoRival, jugadas; escuchar(fn)
   // avisa ("uno", fila), ("jugada", jugada), ("presencia", ¿el otro tiene esta mesa abierta?) y ("conectado") cuando
   // el canal vuelve después de caerse; presencia(si), reabrir, apagar y, solo si hay push, avisar(id).
   const conError = (r) => { if (r.error) throw r.error; return r.data; };
@@ -203,6 +203,7 @@
       async decir(id) { return fila(await rpc("uno_decir", { p_id: id })); },
       async pillar(id) { return fila(await rpc("uno_pillar", { p_id: id })); },
       async rendirse(id) { return fila(await rpc("uno_rendirse", { p_id: id })); },
+      async cancelar(id) { return fila(await rpc("uno_cancelar", { p_id: id })); },
       async miMano(id) {
         const d = conError(await sb.from("uno_manos").select("cartas, robada").eq("juego_id", id).eq("usuario_id", yoId).maybeSingle());
         return d ? { cartas: d.cartas || [], robada: d.robada || null } : null;
@@ -421,7 +422,7 @@
     else if (!antes) return;
     else if (enJuego(f) && f.turno === yo() && antes.turno !== yo()) { toast(`🃏 Te toca jugar en el UNO con ${o}`); vibrar([40, 30, 40]); }
     else if (f.estado === "terminada" && antes.estado === "jugando") toast(f.ganador === yo() ? `🏆 ¡Le ganaste la mano de UNO a ${o}!${f.rendido ? " Se rindió" : ""}` : `${o} ganó la mano de UNO 😏 ¿Revancha?`);
-    else if (f.estado === "cancelada") toast(`El reto de UNO con ${o} quedó cancelado`);
+    else if (f.estado === "cancelada" && f.cancelada_por !== yo()) toast(f.jugadas ? `${o} canceló la partida de UNO: no ganó nadie` : `El reto de UNO con ${o} quedó cancelado`);
   }
   function alLlegarVista(tipo, f) {
     if (E.cola) { E.cola.push([tipo, f]); return; } // cargando: se aplica al terminar
@@ -562,6 +563,7 @@
   }
   function cerrar() {
     if (!V || V.raiz.hidden) return;
+    window.VivoSalir.cerrar();
     soltarPresencia();
     V.raiz.hidden = true;
     V.capa.innerHTML = "";
@@ -598,7 +600,8 @@
   };
   // ---------- 0 · ¿con quién juegas? ----------
   PINTAR.lobby = () => {
-    const c = V.cuerpo, propias = todas().filter((m) => m.rival.grupo !== "otros"), otros = todas().filter((m) => m.rival.grupo === "otros");
+    const c = V.cuerpo, mias = todas().filter((m) => enJuego(m.resumen.activa)).sort((a, b) => estado(b).nivel - estado(a).nivel), resto = todas().filter((m) => mias.indexOf(m) < 0);
+    const propias = resto.filter((m) => m.rival.grupo !== "otros"), otros = resto.filter((m) => m.rival.grupo === "otros");
     c.append(nodo("p", "jv-ojo", "En vivo · cada uno en su teléfono"));
     c.append(nodo("h3", "jv-h", "¿Con quién juegas? 🃏"));
     const fila = (m) => {
@@ -609,15 +612,71 @@
       b.setAttribute("aria-label", `${m.rival.nombre}: ${e.t1}.${marcador ? ` ${marcador}.` : ""}`);
       return b;
     };
+    // las que están abiertas van primero, cada una con su «Salir»
+    if (mias.length) {
+      c.append(nodo("p", "bn-grupo", mias.length > 1 ? "Tus partidas" : "Tu partida"));
+      const l = nodo("div", "bn-personas");
+      mias.forEach((m) => { const d = nodo("div", "bn-con-salir"); d.append(fila(m), botonSalir(m, true)); l.append(d); });
+      c.append(l);
+      if (resto.length) c.append(nodo("p", "bn-grupo", "Jugar también con"));
+    }
     if (propias.length) { const l = nodo("div", "bn-personas"); propias.forEach((m) => l.append(fila(m))); c.append(l); }
     if (otros.length) {
-      c.append(nodo("p", "bn-grupo", propias.length ? "Otros · del Recreo" : "Del Recreo"));
+      if (propias.length || !mias.length) c.append(nodo("p", "bn-grupo", propias.length ? "Otros · del Recreo" : "Del Recreo"));
       const l = nodo("div", "bn-personas"); otros.forEach((m) => l.append(fila(m))); c.append(l);
     }
     c.append(boton(CL().secundario, "Practicar contra la compu 🤖", () => abrir("compu"), "practicar"));
   };
   function elegir(rivalId) { if (vistaAbierta()) abrir("vivo", rivalId); }
   const linkOtraPersona = () => (varios() && E.modo === "vivo" ? boton(CL().enlace, "← Jugar con otra persona", () => abrir("vivo"), "otra-persona") : null);
+
+  // ---------- salir de una partida ----------
+  // «Salir» está arriba de la mesa y al lado de cada una de «Tus partidas»: se puede dejar guardada, jugar con otra persona
+  // sin perderla, rendirse o cancelarla para los dos (vivo-salir.js muestra la hoja).
+  const partidaDe = (m) => (E && E.mesaRef === m && E.partida ? E.partida : m.resumen.activa);
+  function botonSalir(m, solo) {
+    const b = boton("bn-salir", solo ? null : "Salir", () => abrirSalir(m), solo ? `salir-${m.rival.id}` : "salir-partida");
+    b.insertAdjacentHTML("beforeend", window.VivoSalir.PUERTA);
+    b.setAttribute("aria-label", `Salir de la partida con ${m.rival.nombre}`);
+    return b;
+  }
+  function barraPartida() {
+    if (E.modo !== "vivo") return;
+    const d = nodo("div", "bn-partida");
+    if (varios()) d.append(boton("bn-otra", "Jugar con otra persona", () => abrir("vivo"), "otra-persona"));
+    d.append(botonSalir(E.mesaRef));
+    V.cuerpo.append(d);
+  }
+  function abrirSalir(m, directo) {
+    const j = partidaDe(m), o = m.rival.nombre, aqui = E.mesaRef === m;
+    if (!enJuego(j)) { refrescar(m); return; }
+    const reto = j.jugadas === 0, mio = j.creado_por === yo(), op = [];
+    op.push(aqui ? { id: "seguir", t: "Seguir después", d: "La partida queda guardada, tal como está.", fn: () => salir() }
+      : { id: "seguir", t: "Entrar a jugar", d: estado(m).t1, fn: () => abrir("vivo", m.rival.id) });
+    if (aqui && varios()) op.push({ id: "otra", t: "Jugar con otra persona", d: "Esta queda guardada: puedes tener una con cada uno.", fn: () => abrir("vivo") });
+    if (!reto) op.push({ id: "rendirse", t: "Rendirme", d: `Gana ${o}.`, fn: () => dejar(m, j, "rendirse"), seguro: { t: "¿Te rindes?", d: `${mayus(o)} gana la mano y cuenta en el marcador.`, si: "Sí, me rindo" } });
+    op.push({ id: "cancelar", t: reto ? (mio ? "Cancelar el reto" : "Rechazar el reto") : "Cancelar la partida", d: reto ? "Todavía nadie juega una carta." : "Se acaba para los dos y no gana nadie.", fn: () => dejar(m, j, "cancelar"),
+      seguro: reto ? { t: mio ? `¿Cancelar el reto a ${o}?` : `¿Rechazar el reto de ${o}?`, d: "Después pueden empezar otra cuando quieran.", si: mio ? "Sí, cancelar el reto" : "Sí, rechazarlo" }
+        : { t: "¿Cancelar la partida?", d: `No gana nadie y no cuenta en el marcador. A ${o} le va a salir que la cancelaste.`, si: "Sí, cancelarla" } });
+    window.VivoSalir({ raiz: V.raiz, clases: CL(), titulo: `Tu partida con ${o}`, opciones: op, directo, volver: aqui ? "" : "Volver" });
+  }
+  // como: "rendirse" o "cancelar" (las funciones de cada adaptador). false: no se pudo, la hoja se queda
+  async function dejar(m, j, como) {
+    const e = E, aqui = E.mesaRef === m;
+    let r = null;
+    try { r = await m.ad[como](j.id); } catch (er) { toast("No se pudo. Revisa tu conexión."); return false; }
+    if (!r) toast("Esa partida ya había terminado");
+    else if (r.estado === "cancelada") toast(j.jugadas ? "Partida cancelada: no ganó nadie" : "Listo, el reto quedó cancelado");
+    if (m.resumen.activa && m.resumen.activa.id === j.id) m.resumen.activa = null;
+    if (r && r.estado === "terminada" && !m.resumen.historial.some((h) => h.id === r.id)) m.resumen.historial = [r].concat(m.resumen.historial);
+    cambio();
+    if (E !== e) return true;
+    if (!aqui) { refrescar(m); pintar(); }
+    else if (r && r.estado === "terminada") ponerPartida(r, true);
+    else if (varios()) abrir("vivo");
+    else irAlReto(false, "");
+    return true;
+  }
   // Practicando con la compu, si una partida de verdad te espera, se ofrece volver
   function avisoDesdeCompu() {
     const m = todas().find((x) => estado(x).nivel === 3);
@@ -715,6 +774,7 @@
   PINTAR.juego = () => {
     const c = V.cuerpo, j = E.partida, o = nombreOtro(), mia = j.turno === yo(), nOtro = cuantasDe(j, rivalDe(j));
     const presente = E.modo === "vivo" && E.mesaRef.presente;
+    barraPartida();
     // el otro: cuántas cartas tiene (boca abajo) y si dijo "¡UNO!"
     const rival = nodo("div", "uno-rival");
     rival.append(lado(E.modo === "compu" ? null : E.rival, mayus(o), nOtro, !mia, presente, j.uno_dicho.indexOf(rivalDe(j)) >= 0));
@@ -754,10 +814,8 @@
     if (acciones.childNodes.length) c.append(acciones);
     c.append(manoDibujada());
     if (j.apuesta && E.modo === "vivo") c.append(nodo("p", "bn-nota", `Se juegan: «${j.apuesta}»`));
-    const sinEmpezar = j.jugadas === 0 && E.modo === "vivo";
-    c.append(boton(CL().enlace, sinEmpezar ? (j.creado_por === yo() ? "Cancelar el reto" : "Rechazar el reto") : "Rendirme 🏳️", () => rendirse(), "rendirse"));
-    const otra = linkOtraPersona();
-    if (otra && !mia) c.append(otra);
+    if (E.modo === "compu") c.append(boton(CL().enlace, "Rendirme 🏳️", () => rendirse(), "rendirse"));
+    else if (j.jugadas === 0) c.append(boton(CL().enlace, j.creado_por === yo() ? "Cancelar el reto" : "Rechazar el reto", () => abrirSalir(E.mesaRef, "cancelar"), "cancelar"));
   };
   function lado(persona, nombre, n, leToca, enLinea, dijoUno) {
     const s = nodo("div", `bn-lado${leToca ? " toca" : ""}${enLinea ? " en-linea" : ""}`);
@@ -963,24 +1021,17 @@
     if (f.robo !== yo()) E.robada = null;
     pintar();
   }
-  async function rendirse() {
-    const j = E.partida, sinEmpezar = j.jugadas === 0 && E.modo === "vivo", o = nombreOtro();
-    const pregunta = sinEmpezar ? (j.creado_por === yo() ? `¿Cancelar el reto a ${o}?` : `¿Rechazar el reto de ${o}?`)
-      : E.modo === "compu" ? "¿Te rindes ante la compu?" : `¿Te rindes? ${mayus(o)} gana la mano.`;
-    if (!confirm(pregunta)) return;
-    const e = E;
-    let r = null;
-    try { r = await E.mesa.rendirse(j.id); }
-    catch (er) { if (E === e) toast("No se pudo. Revisa tu conexión."); return; }
-    if (E !== e || !r) return;
-    if (r.estado === "cancelada") { if (E.mesaRef) E.mesaRef.resumen.activa = null; cambio(); irAlReto(false, ""); return; }
-    ponerPartida(r, true);
+  async function rendirse() { // (ante la compu; con alguien de verdad es la hoja de «Salir»)
+    if (!confirm("¿Te rindes ante la compu?")) return;
+    const e = E, r = await E.mesa.rendirse(E.partida.id);
+    if (E === e && r) ponerPartida(r, true);
   }
 
   // ---------- 3 · el final ----------
   async function terminar() {
     const e = E, j = E.partida;
     E.eligiendo = null; E.ocupado = false;
+    window.VivoSalir.cerrar(); // (terminó con la hoja de «Salir» abierta)
     if (j.estado === "terminada") {
       const gane = j.ganador === yo();
       if (gane) { SON.gana(); vibrar([60, 40, 60, 40, 220]); if (ctx.lluvia) setTimeout(() => ctx.lluvia(e.modo === "compu" ? "🃏" : "🏆", 16), 500); }
@@ -1000,8 +1051,11 @@
     const c = V.cuerpo, j = E.partida, o = nombreOtro(), conCompu = E.modo === "compu";
     if (j.estado === "cancelada") {
       c.append(nodo("p", "jv-ojo", "UNO"));
-      c.append(nodo("h3", "jv-h", "El reto quedó cancelado"));
+      c.append(nodo("h3", "jv-h", j.jugadas ? "La partida quedó cancelada" : "El reto quedó cancelado"));
+      if (!j.jugadas) { if (j.cancelada_por) c.append(nodo("p", "bn-texto", j.cancelada_por === yo() ? "Lo cancelaste." : `Lo canceló ${o}.`)); }
+      else c.append(nodo("p", "bn-texto", `${j.cancelada_por === yo() ? "La cancelaste" : `La canceló ${o}`}: no ganó nadie y no cuenta en el marcador.`));
       c.append(principal(conCompu ? "Otra práctica 🤖" : `Retar a ${E.rival.nombre} 🃏`, () => (conCompu ? nuevaPractica() : irAlReto(false, "")), "otra"));
+      const otraP = linkOtraPersona(); if (otraP) c.append(otraP);
       c.append(boton(CL().enlace, "Volver a los juegos", () => salir(), "salir"));
       return;
     }
@@ -1057,7 +1111,7 @@
       let j = await E.mesa.activa();
       if (!j && enJuego(antes)) {
         j = (await E.mesa.historial()).find((h) => h.id === antes.id) || null; // ya terminó
-        if (!j) { if (E === e && !E.cola) recargar(); return; } // o la cancelaron: como al abrirla de nuevo
+        if (!j) { if (E === e && !E.cola) { window.VivoSalir.cerrar(); toast(`La partida con ${m.rival.nombre} quedó cancelada`); recargar(); } return; } // o la cancelaron
       }
       if (E !== e || E.cola || !j) return;
       const a = E.partida;

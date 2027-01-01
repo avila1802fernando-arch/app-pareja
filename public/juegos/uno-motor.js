@@ -172,8 +172,14 @@
     },
     rendirse(j, quien) {
       if (!enJuego(j) || !esDeLaMesa(j, quien)) return null;
-      if (j.jugadas > 0) { j.estado = "terminada"; j.ganador = otroDe(j, quien); j.rendido = true; } else j.estado = "cancelada";
+      if (j.jugadas > 0) { j.estado = "terminada"; j.ganador = otroDe(j, quien); j.rendido = true; } else { j.estado = "cancelada"; j.cancelada_por = quien; }
       j.turno = null; j.robo = null; j.uno_pendiente = null; j.actualizado_en = ahoraIso();
+      return j;
+    },
+    // anularla para los dos, aunque ya se haya jugado: no gana nadie y no cuenta
+    cancelar(j, quien) {
+      if (!enJuego(j) || !esDeLaMesa(j, quien)) return null;
+      Object.assign(j, { estado: "cancelada", cancelada_por: quien, turno: null, robo: null, uno_pendiente: null, actualizado_en: ahoraIso() });
       return j;
     },
     // Lo que se ve de una partida: todo menos las manos, el mazo y el pozo (como la tabla unos)
@@ -287,6 +293,13 @@
         releer();
         const j = buscar(id);
         if (!j || !reglas.rendirse(j, yo)) return null;
+        publicar(j, null);
+        return reglas.fila(j);
+      },
+      async cancelar(id) {
+        releer();
+        const j = buscar(id);
+        if (!j || !reglas.cancelar(j, yo)) return null;
         publicar(j, null);
         return reglas.fila(j);
       },

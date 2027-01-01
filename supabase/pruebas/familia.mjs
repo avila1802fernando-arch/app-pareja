@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 const db = new PGlite();
 const leer = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 const SQL = process.argv[2] ? readFileSync(process.argv[2], "utf8") : leer("../familia.sql");
-const ID = { fer: "f1", mar: "a2", eli: "e1", mam: "b2", suelta: "c3", intruso: "d4", sinconf: "e5" };
+const ID = { fer: "f1", mar: "a2", eli: "e1", mam: "b2", suelta: "c3", intruso: "d4", sinconf: "e5", max: "f6" };
 const uid = (k) => `00000000-0000-0000-0000-0000000000${ID[k]}`;
 let fallas = 0;
 const ok = (cond, txt) => { console.log(`${cond ? "OK " : "MAL"} ${txt}`); if (!cond) fallas++; };
@@ -51,6 +51,8 @@ const otraVez = (await como("eli", "select * from public.entrar_familia()")).row
 ok(otraVez.usuario_id === eli.usuario_id, "entrar dos veces devuelve la misma fila");
 const mam = (await como("mam", "select * from public.entrar_familia()")).rows[0];
 ok(mam && mam.nombre === "Maritza", `Maritza entra y queda como "${mam && mam.nombre}"`);
+const max = (await como("max", "select * from public.entrar_familia()")).rows[0];
+ok(max && max.nombre === "Max" && +max.creado_en === +max.actualizado_en, `Max entra, queda como "${max && max.nombre}" y elige su personaje`);
 const fer = (await como("fer", "select * from public.entrar_familia()")).rows[0];
 ok(fer && fer.avatar === "🦊", "Fernando entra con su cuenta de Nosotros y conserva su personaje");
 
@@ -61,7 +63,7 @@ ok(await nadie("sinconf"), "una cuenta sin confirmar NO entra");
 ok(!!(await falla("anon", "select * from public.entrar_familia()")), "sin sesión no se puede llamar entrar_familia");
 
 // Ver y jugar
-ok((await como("eli", "select * from public.familia_miembros")).rows.length === 3, "Eli ve a 3 del Recreo (no a Martina)");
+ok((await como("eli", "select * from public.familia_miembros")).rows.length === 4, "Eli ve a 4 del Recreo (no a Martina)");
 ok((await como("mar", "select * from public.entrar_familia()")).rows.every((f) => f.usuario_id == null), "Martina NO puede entrar al Recreo");
 ok((await como("mar", "select * from public.ranking_familia(now())")).rows.length === 0, "Martina no ve el ranking");
 await db.query("insert into public.familia_partidas (usuario_id, juego, puntos) values ($1, 'memoria', 7777)", [uid("mar")]);
@@ -121,7 +123,7 @@ ok(!rf.some((r) => r.nombre === "Martina" || r.nombre === "Fernando"), "ahí sol
 ok((await como("mar", "select * from public.records_familia()")).rows.length === 1, "Martina también los ve (aunque esté oculta en el Recreo)");
 ok((await como("eli", "select * from public.records_familia()")).rows.length === 0, "Eli no puede usar records_familia");
 await db.query("update public.familia_miembros set oculto = false where nombre = 'Martina'");
-ok((await como("eli", "select * from public.familia_miembros")).rows.length === 4 && (await como("mar", "select * from public.familia_miembros")).rows.length === 4, "sin nadie oculto, los cuatro se ven entre ellos");
+ok((await como("eli", "select * from public.familia_miembros")).rows.length === 5 && (await como("mar", "select * from public.familia_miembros")).rows.length === 5, "sin nadie oculto, los cinco se ven entre ellos");
 { const f = (await como("mar", "select * from public.entrar_familia()")).rows[0]; ok(f && f.nombre === "Martina" && f.avatar === "🐧", "Martina entra al Recreo con su cuenta de siempre"); }
 ok((await como("eli", "select * from public.ranking_familia(now())")).rows.some((r) => r.usuario_id === uid("mar") && r.juego === "memoria" && r.mejor === 7777), "y sus récords salen en el ranking");
 ok((await como("mar", "select * from public.records_familia()")).rows.every((r) => r.nombre === "Eli"), "en Nosotros, los récords de la familia siguen siendo solo los de ellas");

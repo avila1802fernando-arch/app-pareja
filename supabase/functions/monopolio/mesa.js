@@ -1,7 +1,7 @@
 // Monopolio · lo que hace el servidor con cada pedido (sin red ni Supabase: por eso se puede probar en Node, ver
 // supabase/pruebas/monopolio.mjs). index.ts le pasa quién llama, cómo hablar con la base (rpc) y el azar.
 //   { accion: "crear", invitados, compus, ficha, largo, apuesta }  → abre una mesa (o devuelve la que ya hay)
-//   { accion: "jugar", id, jugada }                                → sentarse, tirar, comprar… (JUGADAS de motor.js)
+//   { accion: "jugar", id, jugada }                                → sentarse, tirar, comprar… (JUGADAS de motor.js) y cancelar
 // Contesta { mesa } o { error }: el error es para mostrarlo tal cual.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INTENTOS = 6; // si justo jugó otra persona (dos pujas a la vez), se lee la mesa de nuevo y se revisa otra vez
@@ -36,7 +36,7 @@ async function jugar({ M, rpc, quien, datos, azar, ahora }) {
     const d = await rpc("monopolio_leer", { p_id: datos.id, p_quien: quien });
     if (!d) return { error: "Esta mesa ya no existe" };
     if (d.mesa.estado === "terminada" || d.mesa.estado === "cancelada") return { mesa: d.mesa, error: "La partida ya terminó" };
-    const r = M.jugar(M.juntar(d.mesa.partida, d.mazos), quien, jugada, { azar, ahora });
+    const r = M.jugar(M.juntar(d.mesa.partida, d.mazos), quien, jugada, { azar, ahora, creo: d.mesa.creado_por });
     if (!r.ok) return { mesa: d.mesa, error: r.por };
     const { partida, mazos } = M.separar(r.S), x = M.resumen(r.S);
     const mesa = await rpc("monopolio_guardar", {

@@ -222,6 +222,7 @@
     miembros = [
       { usuario_id: "eli", nombre: "Eli", avatar: "🦋", color: "uva" },
       { usuario_id: "maritza", nombre: "Maritza", avatar: "🌺", color: "coral" },
+      { usuario_id: "max", nombre: "Max", avatar: "🚀", color: "hoja" },
       { usuario_id: "fernando", nombre: "Fernando", avatar: "🦊", color: "azul" },
       { usuario_id: "martina", nombre: "Martina", avatar: "🐧", color: "menta" },
     ].map((m) => ({ ...m, creado_en: hace(200), actualizado_en: hace(100) }));
@@ -231,7 +232,7 @@
       p("fernando", "vuelo", 2700, 90), p("maritza", "vuelo", 1400, 3),
       p("maritza", "memoria", 1120, 2), p("eli", "memoria", 980, 24), p("fernando", "memoria", 900, 96),
       p("fernando", "fusion", 4380, 8), p("eli", "fusion", 2150, 1), p("maritza", "fusion", 1200, 1.5),
-      p("martina", "lluvia", 2340, 30), p("martina", "memoria", 1050, 40),
+      p("martina", "lluvia", 2340, 30), p("martina", "memoria", 1050, 40), p("max", "vuelo", 1900, 20), p("max", "fusion", 1750, 44),
     ].sort((a, b) => a.creado_en < b.creado_en ? -1 : 1);
     marcador = {}; actividad = [];
     partidas.forEach((x) => sumar(x.usuario_id, x.juego, x.puntos, x.creado_en));

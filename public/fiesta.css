@@ -1,0 +1,183 @@
+/* ===== La fiesta de las últimas 24 horas (la enciende fiesta.js con la clase «fiesta» en <html>) =====
+   Otra app: una feria de noche. Los colores son los de las dos banderas juntas: el amarillo, el azul y el rojo de Ecuador
+   y el azul, el blanco y el rojo de Chile. Es siempre de noche, con el teléfono en claro o en oscuro. Casi todo cambia
+   solo porque cambian los colores de :root; lo demás va con #app o con body> adelante, para que no toque a los pedazos de
+   la pantalla de antes mientras salen volando. */
+@font-face{font-family:"Fredoka";font-style:normal;font-weight:500 700;font-display:swap;src:url(/fuentes/fredoka-v17.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root.fiesta{
+  color-scheme:dark;
+  --bg:#081548;--card:#10246f;--fg:#fff7e3;--muted:#bccaf7;--line:#3450b4;
+  --accent:#ffd21f;--accent-soft:#213c9c;--blush:#142b80;--on-accent:#0d1a55;
+  --grad:linear-gradient(135deg,#ffd21f,#ffb42e);
+  --glow:rgba(255,190,50,.34);--hi:rgba(255,255,255,.07);--heart-a:#ff7a5c;--heart-b:#e0172f;--on-heart:#fff;
+  --ok:#7fe7ae;--ok-soft:#0e4358;
+  --display:"Fredoka","Nunito",system-ui,sans-serif;
+  --tinta-b:#7cc8ff;--accent-hondo:#b9770a;--filete:rgba(13,26,85,.32);
+  --j-oro-osc:#ffd36b;--j-tinta:#050e36;--j-capa:rgba(14,31,102,.95);
+  --papel:#16308c;--renglon-tinta:rgba(255,210,31,.16);--nota:#fff7e3;--nota-tx:#0d1a55;
+  --f1:#1b3ba8;--f2:#1b3ba8;--f3:#1b3ba8;--f4:#0b1b5c;--fc-a:#ff4650;--fc-b:#ffd21f;--fc-c:#7cc8ff;
+  --destello:#ffd21f;--polvo:rgba(255,226,150,.7);--deco:#ffd21f;--deco-soft:rgba(255,210,31,.4);
+  --gn-rosa-corazon:#ff7a5c;--gn-luz:#ffb52e;--gn-cinta:#fff7e3;
+  --fi-rojo:#e5263a;--fi-rojo-hondo:#8f0f22;--fi-crema:#fff7e3;--fi-tinta:#0d1a55;--fi-late:1s;
+}
+.fiesta h1,.fiesta h2{font-weight:600;letter-spacing:0}
+.fiesta h1 em{font-style:normal}
+
+/* ---- detrás de todo: el cielo, los cerros con sus luces, los hilos de focos y banderines, y los fuegos ---- */
+.fiesta .fondo{background:linear-gradient(180deg,#050e36 0%,#0a1b62 38%,#14349a 74%,#2f5fd0 100%)}
+.fiesta .fondo>:not(.fi-escena){display:none}
+.fi-escena{position:absolute;inset:0;overflow:hidden}
+.fi-escena>*{position:absolute}
+.fi-cielo{inset:0;width:100%;height:100%}
+.fi-cerros{left:0;right:0;bottom:0;width:100%;height:max(17vh,120px)}
+/* la luz de la feria late con el corazón */
+.fi-halo{left:50%;top:44%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;background:radial-gradient(closest-side,rgba(255,196,60,.2),rgba(255,120,60,.08) 46%,transparent 78%);animation:fi-halo var(--fi-late) ease-in-out infinite}
+@keyframes fi-halo{0%,100%{opacity:.45}16%{opacity:1}34%{opacity:.6}48%{opacity:.85}}
+.fi-arriba{left:0;top:env(safe-area-inset-top);width:100%;height:110px}
+.fi-arriba>*{position:absolute}
+.fi-hilo{left:0;top:0;fill:none;stroke:#8ea4ec;stroke-opacity:.55;stroke-width:1.3}
+.fi-papel{width:26px;height:30px;transform-origin:50% 0;animation:fi-mece 3.4s ease-in-out calc(var(--i) * -.53s) infinite alternate}
+.fi-papel svg{display:block;width:100%;height:100%}
+@keyframes fi-mece{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+.fi-foco{width:10px;height:13px;margin-top:-1px;border-radius:50% 50% 50% 50%/38% 38% 62% 62%;background:radial-gradient(circle at 50% 60%,#fffdf0,#ffdf7a 55%,#ffb52e)}
+.fi-foco::after{content:"";position:absolute;inset:-13px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,200,80,.6),transparent)}
+.fi-foco:nth-of-type(3n+1)::after{animation:fi-foco 2.6s ease-in-out calc(var(--i) * -.52s) infinite} /* (no todos: cada uno cuesta batería) */
+@keyframes fi-foco{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ---- la tarjeta desaparece: todo flota sobre la feria ---- */
+.fiesta body>#app.card{background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:62px 4px 20px}
+.fiesta body>.tabs{background:#0c1d61;border:2px solid var(--accent);box-shadow:0 0 0 4px #081548,0 18px 40px -16px #000}
+.fiesta body>.tabs .marca{font-style:normal;font-weight:600}
+.fiesta #app .log{border-top-color:rgba(255,247,227,.28)}
+.fiesta #app :is(.status,.hoy-toca,.pregunta,.bienvenida,.relojes){background:#12287c;border-color:#3b58c2}
+.fiesta #app .relojes{border:1px solid #3b58c2}
+.fiesta #app .eyebrow{color:#ffb9a8}
+.fiesta #app .girasol-card{background:linear-gradient(180deg,#2c50c4 0%,var(--blush) 75%)}
+.fiesta #app .hoy-toca::before{background:repeating-linear-gradient(90deg,#e5263a 0 7px,#fff7e3 7px 14px);opacity:.92}
+/* los botones grandes, de letrero pintado: amarillos, con el canto grueso */
+.fiesta #app button:not([class]),.fiesta #app button[type=submit]{font-family:var(--display);font-weight:600;letter-spacing:0}
+/* gorritos de cumpleaños en las dos fotos */
+.fiesta #app .avatares .avatar{position:relative;border-color:var(--fi-crema);overflow:visible}
+.fiesta #app .avatares .avatar::before{content:"";position:absolute;left:50%;top:-27px;width:30px;height:34px;margin-left:-15px;transform:rotate(-14deg);transform-origin:50% 100%;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 34'%3E%3Cpath d='M15 5 27 31Q15 36 3 31Z' fill='%23e5263a'/%3E%3Cpath d='M10.500 15 20 15.800 22 20.300 8.300 19.600ZM6 25.200 24.700 26.200 26.700 30.800Q24 32.300 20 33L4 29.500Z' fill='%23ffd21f'/%3E%3Ccircle cx='15' cy='5' r='4.500' fill='%23fff7e3'/%3E%3C/svg%3E") center/contain no-repeat}
+.fiesta #app .avatares .avatar[data-av=mio]::before{transform:rotate(14deg);filter:hue-rotate(205deg) saturate(1.1)}
+
+/* ---- el Inicio se ordena de nuevo: la cuenta, las mechas que llegan al corazón, el corazón y el boleto ----
+   (la cuenta deja de ser una caja: así sus partes se reparten entre las demás) */
+.fiesta #tab-inicio>.col:first-child>*{order:9}
+.fiesta #tab-inicio>.col:first-child>:is(.cabecera,.bienvenida){order:0}
+.fiesta #tab-inicio>.col:first-child>.cuenta:not([hidden]){display:contents}
+.fiesta #app .cuenta>*{align-self:center;text-align:center;order:6}
+.fiesta #app .cuenta>:is(.cuenta-txt,.cuenta-viva){order:1}
+.fiesta #app .cuenta>.ruta{order:2}
+.fiesta #tab-inicio>.col:first-child>.nido{order:3}
+.fiesta #tab-inicio>.col:first-child>:is(#fi-pulso,.latido-juntos,.heart-tip){order:4}
+.fiesta #app .cuenta>#fi-nota{order:5}
+.fiesta #app .cuenta-txt{margin-bottom:-12px;max-width:13em;font:600 clamp(1.5rem,7vw,1.95rem)/1.08 var(--display);color:var(--fi-crema);text-wrap:balance}
+
+/* el letrero: madera roja, 24 focos en el marco y los números también de focos */
+.fiesta #app .cuenta-viva[data-etapa=fiesta]{display:block;max-width:372px;margin:6px 0 2px;padding:0;overflow:visible;border:0;border-radius:20px;background:none;box-shadow:none;animation:none}
+.fiesta #app .cuenta-viva[data-etapa=fiesta]::before{display:none}
+.fiesta #app .cuenta-viva[data-etapa=fiesta]>span{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);border:0}
+.fiesta #app .cuenta-viva[data-etapa=fiesta] .cv-escena{position:relative;inset:auto;z-index:0;padding-bottom:0;border-radius:20px;
+  background:linear-gradient(#0a164c,#0a164c) 50% 50%/calc(100% - 36px) calc(100% - 36px) no-repeat,linear-gradient(170deg,#f43a4b,#c3162c);
+  box-shadow:inset 0 0 0 2.5px #ffd21f,0 7px 0 #7d0d1e,0 24px 44px -14px rgba(0,0,0,.65),0 0 46px -4px rgba(255,170,50,.5)}
+.fi-letrero{display:block;width:100%}
+.fi-partes{position:absolute;left:0;right:0;bottom:-31px;height:18px}
+.fiesta #app .cuenta-viva .fi-partes span{position:absolute;display:block;padding:0;border:0;transform:translateX(-50%);font:600 .84rem/1 var(--display);color:#ffe08a}
+.fiesta #app .cuenta-viva:has(.fi-partes:not([hidden])){margin-bottom:22px}
+#fi-nota{max-width:31ch;text-wrap:balance}
+.fiesta #app #fi-nota{color:var(--muted)}
+
+/* el boleto: qué es, cuándo y a qué hora para cada uno */
+.fiesta #app #cuenta-ev{--hueco:#0f2472;width:100%;max-width:330px;margin:4px 0 0;padding:15px 22px 13px;border-radius:12px;color:var(--fi-tinta);font:600 1.02rem/1.25 var(--display);
+  background:radial-gradient(circle at 0 100%,transparent 8px,var(--fi-crema) 8.5px) 0 0/51% 100% no-repeat,radial-gradient(circle at 100% 100%,transparent 8px,var(--fi-crema) 8.5px) 100% 0/51% 100% no-repeat}
+.fiesta #app #cuenta-horas{position:relative;width:100%;max-width:330px;margin:-22px 0 0;padding:12px 22px 13px;border-radius:12px;color:#33427e;font-size:.84rem;font-weight:700;
+  background:radial-gradient(circle at 0 0,transparent 8px,var(--fi-crema) 8.5px) 0 0/51% 100% no-repeat,radial-gradient(circle at 100% 0,transparent 8px,var(--fi-crema) 8.5px) 100% 0/51% 100% no-repeat}
+.fiesta #app #cuenta-horas::before{content:"";position:absolute;left:14px;right:14px;top:-1px;border-top:2px dashed #b9a983}
+.fiesta #app #cuenta-horas[hidden]{display:none}
+.fiesta #app .flor-hoy{font-size:1.45rem;color:#ffd9a0;margin-bottom:-18px}
+.fiesta #app :is(#espera-txt:empty,#fi-nota[hidden]){display:none}
+.fiesta #app .cuenta-poner{margin-top:-22px}
+
+/* ---- las mechas: lo que falta es cuerda; lo quemado, ceniza; en la punta, la chispa ---- */
+.fiesta #app .ruta{max-width:330px;margin:0 0 -6px}
+.fiesta #app .ruta-falta{stroke:#e9c98c;stroke-width:4;stroke-dasharray:1.5 .55}
+.fiesta #app :is(.ruta-mia,.ruta-suya){stroke:#2a3f92;stroke-width:5}
+.fiesta #app .ruta circle:is(.ruta-yo,.ruta-otro){opacity:0}
+.fiesta #app .ruta .ruta-encuentro{fill:#ff3b4b;stroke:var(--accent);stroke-width:9}
+.fiesta #app .ruta-nombres{font-family:var(--display);font-size:1.08rem}
+.fiesta #app .ruta-nombres :is(.yo,.suyo){color:var(--fi-crema)}
+.fiesta #app .ruta-nombres small{color:var(--muted)}
+.fi-chispa circle{fill:#ffb52e;fill-opacity:.45;stroke:none!important}
+.fi-chispa path{fill:none;stroke:#fff3c0;stroke-width:1.7}
+.fi-chispa>g{animation:fi-chispa .42s steps(4) infinite}
+.fi-chispa+.fi-chispa>g{animation-delay:-.2s}
+@keyframes fi-chispa{0%{transform:rotate(0) scale(1)}50%{transform:rotate(70deg) scale(.66)}100%{transform:rotate(160deg) scale(1.08)}}
+
+/* ---- el corazón late de verdad, cada vez más rápido ---- */
+.fiesta #app .nido .heart{--heart-a:#ff6f57;--heart-b:#dc1230}
+.fiesta #app .nido::before{opacity:.75}
+.fiesta #app .heart.beat svg{animation:fi-late var(--fi-late) ease-in-out infinite;filter:drop-shadow(0 0 16px rgba(255,90,70,.75))}
+.fiesta #app .heart.beat .heart-num{animation:fi-late-num var(--fi-late) ease-in-out infinite}
+@keyframes fi-late{0%,60%,100%{transform:scale(1)}16%{transform:scale(1.13)}30%{transform:scale(1.02)}42%{transform:scale(1.08)}}
+@keyframes fi-late-num{0%,60%,100%{transform:translate(-50%,-62%) scale(1)}16%{transform:translate(-50%,-62%) scale(1.13)}30%{transform:translate(-50%,-62%) scale(1.02)}42%{transform:translate(-50%,-62%) scale(1.08)}}
+.fiesta #app #fi-pulso{text-align:center;font:600 1rem/1.2 var(--display);color:var(--fi-crema);margin-top:-8px}
+.fiesta #app #fi-pulso b{font-size:1.5rem;color:#ff8d7d}
+.fiesta #app .heart-tip{margin-top:-14px}
+
+/* ---- ventanas: la celebración y las demás ---- */
+.fiesta dialog .gran-titulo{font-weight:600;color:var(--accent)}
+.fiesta dialog .gran-texto{font-family:var(--display);font-size:1.2rem;color:var(--fi-crema)}
+.fiesta dialog.gran-dia{background:linear-gradient(170deg,#1c3aa8,#0c1d61);border:2.5px solid var(--accent)}
+
+/* el saludo del día, también de noche y con el corazón rojo (y la pantalla de carga toma los colores sola) */
+.fiesta body>.ritual{--r-cielo:linear-gradient(180deg,#050e36 0%,#0f2778 55%,#2f5fd0 100%);--r-fg:#fff7e3;--r-suave:#bccaf7;--r-acento:#ffd21f;--r-brillo:rgba(255,210,70,.5);--r-astro:radial-gradient(circle,#fff6cf 30%,#ffd21f)}
+.fiesta body>.ritual .ritual-corazon path{fill:#ff3b4b;stroke:#ff6a5f}
+.fiesta body>.ritual .ritual-boton{color:#0d1a55}
+.fiesta .carga-marca{font-style:normal;font-weight:600}
+
+/* ---- la explosión ---- */
+.fi-tapa{position:fixed;inset:0;z-index:66;touch-action:none}
+.fi-trozos{position:fixed;inset:0;z-index:60;overflow:hidden;perspective:900px;pointer-events:none;color:var(--fg)}
+.fi-trozo{position:absolute;contain:layout style;will-change:transform,opacity}
+.fi-dentro{position:absolute;inset:0;overflow:hidden}
+/* (las copias van quietas y sin sombras: así cada pedazo se dibuja una vez y después solo se mueve) */
+.fi-dentro *,.fi-dentro *::before,.fi-dentro *::after{animation:none!important;transition:none!important;filter:none!important;will-change:auto!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.fi-dentro>svg:last-child{position:absolute;inset:0;overflow:visible}
+.fi-dentro>svg:last-child path{fill:none;stroke:#fff3b8;stroke-width:3}
+.fi-grietas{position:fixed;inset:0;z-index:61;pointer-events:none}
+.fi-grietas path{fill:none;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:fi-grieta .42s cubic-bezier(.3,.1,.2,1) var(--d) forwards}
+.fi-grietas .ancha path{stroke:#ffb52e;stroke-opacity:.42;stroke-width:11}
+.fi-grietas .fina path{stroke:#fffbe6;stroke-width:2.6}
+@keyframes fi-grieta{to{stroke-dashoffset:0}}
+.fi-destello{position:fixed;inset:0;z-index:64;pointer-events:none;background:radial-gradient(circle,#fff,#fff3b8 45%,#ffc53a)}
+.fi-frente{position:fixed;inset:0;z-index:62;width:100%;height:100%;pointer-events:none}
+.fi-palabra{position:fixed;inset:0;z-index:63;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;padding-bottom:6vh;font-family:"Fredoka","Nunito",system-ui,sans-serif;font-weight:700;line-height:.82;color:#ffd21f;
+  text-shadow:0 2px 0 #e5263a,0 4px 0 #e5263a,0 6px 0 #cf1d31,0 8px 0 #b3152a,0 10px 0 #8f0f22,0 18px 30px rgba(0,0,0,.55)}
+.fi-palabra span{display:block;font-size:min(54vw,22rem);animation:fi-cae .5s cubic-bezier(.2,1.5,.4,1) both}
+.fi-palabra .p1,.fi-palabra .larga{font-size:min(20vw,8.2rem);line-height:1.05}
+.fi-palabra .p1{color:#fff7e3;animation-delay:.13s}
+.fi-palabra.fuera{transition:opacity .36s,transform .42s cubic-bezier(.5,0,.8,.4);opacity:0;transform:translateY(-24vh) scale(.3)}
+@keyframes fi-cae{from{opacity:0;transform:scale(2.7) rotate(-9deg)}}
+
+/* ---- los últimos diez segundos ---- */
+.fi-final{position:fixed;inset:0;z-index:58;display:grid;place-items:center;background:radial-gradient(circle at 50% 46%,#d91f34,#6d0b1b 75%);touch-action:none;animation:fi-final .3s both}
+.fi-final.par{background:radial-gradient(circle at 50% 46%,#1c46c8,#07154d 75%)}
+.fi-final canvas{display:block}
+.fi-numero{width:min(84vw,620px)}
+.fi-numero canvas{width:100%}
+@keyframes fi-final{from{opacity:0}}
+
+/* el ensayo, para verla antes */
+.fi-ensayo{position:fixed;left:50%;top:max(6px,env(safe-area-inset-top));transform:translateX(-50%);z-index:70;width:max-content;max-width:calc(100% - 24px);padding:7px 14px;border-radius:999px;background:#fff7e3;color:#0d1a55;font:700 .74rem/1.2 var(--body);text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+
+/* ---- computador ---- */
+@media (min-width:900px){
+  .fiesta body.con-tabs>#app.card{padding:78px 12px 24px}
+  .fiesta #app .cuenta-viva[data-etapa=fiesta]{max-width:440px}
+  .fi-partes{bottom:-33px}
+}
+@media (max-width:359px){.fiesta #app .avatares .avatar::before{transform:rotate(-14deg) scale(.86)}}
+@media (prefers-reduced-motion:reduce){.fi-foco::after,.fi-halo{opacity:.8}.fiesta #app .heart.beat :is(svg,.heart-num){animation:none}}

@@ -84,5 +84,6 @@
       i.lastChild.dataset.v = c; i.lastChild.dataset.a = antes;
     });
   }
-  window.NosotrosCuenta = { vestir, cifras, etapaDe };
+  // (después de la fiesta hay que volver a vestirla, aunque sea con el mismo diseño de antes)
+  window.NosotrosCuenta = { vestir, cifras, etapaDe, olvidar() { puesta = ""; } };
 })();

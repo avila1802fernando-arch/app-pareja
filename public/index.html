@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/dibujo.css">
   <link rel="stylesheet" href="/guirnalda.css">
   <link rel="stylesheet" href="/cuenta.css">
+  <link rel="stylesheet" href="/fiesta.css">
 </head>
 <body>
 <!-- Íconos propios (mismo trazo que los de la barra): reemplazan a los emojis en botones y listas -->
@@ -245,6 +246,7 @@
         <ol class="ultima-semana" id="ultima-semana" aria-label="La última semana" hidden></ol>
         <div class="espera" id="espera" role="progressbar" aria-label="Cuánto falta para vernos" aria-valuemin="0" aria-valuemax="100"><span id="espera-bar"></span></div>
         <p class="small-note" id="espera-txt"></p>
+        <button type="button" class="link" id="fiesta-otra" hidden>💥 Que explote otra vez</button>
         <button type="button" class="link cuenta-poner" id="cuenta-poner" hidden><svg class="ico" aria-hidden="true"><use href="#i-reloj"/></svg><span id="cuenta-poner-txt"></span></button>
       </div>
       <!-- Cuánto llevamos: un matasellos por fecha (conocernos y novios) unidos por las ondas del correo. El número son
@@ -911,6 +913,8 @@
 <script defer src="/guirnalda.js"></script>
 <!-- los diseños de la cuenta regresiva: la carta, el pasaje, el tablero y el cielo -->
 <script defer src="/cuenta.js"></script>
+<!-- las últimas 24 horas: la pantalla explota y queda la fiesta -->
+<script defer src="/fiesta.js"></script>
 <script defer src="/app.js"></script>
 <script defer src="/noche.js"></script>
 <script defer src="/focus.js"></script>

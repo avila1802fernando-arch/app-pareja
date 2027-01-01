@@ -31,6 +31,10 @@
   } catch (e) {}
 
   const S = { login: $("s-login"), aviso: $("s-aviso"), home: $("s-home") };
+  // ?ensayo=24 (o 30m, o 20s): ver en este teléfono la fiesta de las últimas 24 horas, como si faltara eso. Es la hora en
+  // que se «verían»; 0 si no es un ensayo.
+  const ENSAYO = (() => { const m = /[?&]ensayo=(\d+(?:\.\d+)?)([hms]?)/.exec(location.search); return m ? Date.now() + Number(m[1]) * { h: 3600000, m: 60000, s: 1000 }[m[2] || "h"] : 0; })();
+  const ensayadas = new Set();
   let user = null, perfil = null, pareja = null, otro = null, canal = null, toastTimer = null;
 
   // ---------- utilidades ----------
@@ -1426,7 +1430,7 @@
   function cerrarRitual() {
     const r = $("ritual"); if (r.hidden || r.classList.contains("fuera")) return;
     r.classList.add("fuera"); document.body.classList.remove("sin-scroll");
-    setTimeout(() => { r.hidden = true; r.classList.remove("fuera"); mirarSellos(); florecer(); }, 600);
+    setTimeout(() => { r.hidden = true; r.classList.remove("fuera"); mirarSellos(); florecer(); revisarFiesta(); }, 600);
     lluvia("💗", 20);
   }
   $("ritual-entrar").addEventListener("click", cerrarRitual);
@@ -1435,7 +1439,9 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !S.home.hidden) ritualDelDia(); });
   // Celebrar algo una sola vez en este teléfono (lluvia de emojis)
   function celebrarUnaVez(clave, emoji) {
-    let ya = false; try { ya = localStorage.getItem(clave) === "1"; localStorage.setItem(clave, "1"); } catch (e) {}
+    let ya = false;
+    if (ENSAYO) { ya = ensayadas.has(clave); ensayadas.add(clave); } // (el ensayo no deja nada anotado)
+    else try { ya = localStorage.getItem(clave) === "1"; localStorage.setItem(clave, "1"); } catch (e) {}
     if (!ya) setTimeout(() => lluvia(emoji, 22), 700);
     return !ya;
   }
@@ -1445,11 +1451,14 @@
     const exacta = proximo.hora_exacta;
     if (exacta && Date.now() - new Date(proximo.inicio).getTime() > RECIEN) return;
     if (!celebrarUnaVez("gran-dia-" + (exacta ? proximo.inicio : proximo.inicio.slice(0, 10)), "💞")) return;
-    granDiaHoy = granAbierto = true; crecerDeNuevo(); // al cerrar la celebración, la guirnalda crece entera hasta el girasol
+    granDiaHoy = true;
+    if (!tocaFiesta()) { granAbierto = true; crecerDeNuevo(); } // al cerrar la celebración, la guirnalda crece entera hasta el girasol (en la fiesta se queda abierta)
     $("gran-titulo").textContent = exacta ? "¡Llegó el momento!" : "¡Hoy es el día!";
     $("gran-texto").textContent = /primera vez/i.test(proximo.titulo)
       ? "Hoy se ven por primera vez. Abrácense muy fuerte 🤗" : proximo.titulo;
-    setTimeout(() => { if (!$("dlg-gran-dia").open) $("dlg-gran-dia").showModal(); }, 900);
+    // en la fiesta, primero los fuegos; y si todavía falta la explosión, el saludo espera a que termine
+    const abrir = () => { if (tocaFiesta() && (!enFiesta() || FI.ocupada())) { setTimeout(abrir, 1000); return; } if (!$("dlg-gran-dia").open) $("dlg-gran-dia").showModal(); };
+    setTimeout(abrir, tocaFiesta() ? 3400 : 900);
   }
   $("gran-cerrar").addEventListener("click", () => { $("dlg-gran-dia").close(); lluvia("💗", 20); });
   $("dlg-gran-dia").addEventListener("close", () => { granAbierto = false; florecer(); });
@@ -1526,7 +1535,10 @@
       .or(`fin.gte."${iso(t)}",inicio.gte."${iso(t - DIA)}"`).order("inicio").limit(12);
     if (error) return; // sin red se queda la cuenta que ya se veía
     proximo = (data || []).find((ev) => ms(ev.inicio) >= t || ms(ev.fin) >= t
-      || (ev.hora_exacta && !ev.fin && ms(ev.inicio) >= t - (ev.tipo === "viaje" ? DIA : DIA / 8))) || null;
+      || (ev.hora_exacta && !ev.fin && ms(ev.inicio) >= t - (ev.tipo === "viaje" ? DIA : DIA / 8))
+      // (un viaje sin la hora exacta, hasta que termina ese día: las 9:00 con que se agenda son de relleno)
+      || (!ev.hora_exacta && !ev.fin && ev.tipo === "viaje" && claveDia(ev.inicio, miTz()) === diaHoy())) || null;
+    if (ENSAYO && proximo) proximo = { ...proximo, inicio: iso(ENSAYO), fin: null, hora_exacta: true, tipo: "viaje" };
     renderJuntos();
   }
   // ---------- cuánto llevamos: los matasellos de conocernos y de novios ----------
@@ -1611,6 +1623,7 @@
 
     const num = $("heart-num");
     num.hidden = $("cuenta").hidden = !proximo;
+    revisarFiesta();
     pintarCuenta(); programarCuenta();
     if (!proximo) { pintarNivel(""); pintarGuirnalda(null); return; }
     const ahora = Date.now(), ini = new Date(proximo.inicio).getTime(), exacta = !!proximo.hora_exacta;
@@ -1619,7 +1632,8 @@
     // con la hora exacta, los días son los que dice la cuenta (de 24 horas); sin ella, los del calendario
     const quedan = exacta ? Math.floor(seg / 86400) : dias;
     // el último mes y la última semana se ven más lindos (ver pintarNivel)
-    const nivel = ini <= ahora ? "" : quedan <= SEMANA ? "semana" : quedan <= MES ? "mes" : "";
+    const fiesta = enFiesta(); // las últimas 24 horas tienen su propio diseño
+    const nivel = fiesta ? "fiesta" : ini <= ahora ? "" : quedan <= SEMANA ? "semana" : quedan <= MES ? "mes" : "";
     let n, txt;
     // Hitos de la espera: mensaje especial y lluvia de corazones (una vez por hito)
     const HITOS = {
@@ -1630,10 +1644,10 @@
       7: "¡Una semana! Prepara el abrazo 🤗", 6: "¡Seis noches más y ya! 🌙", 5: "¡Cinco! Caben en una mano 🖐️",
       4: "¡Cuatro días! Ya es de verdad 🥹", 3: "¡Solo 3 días! 😍", 2: "¡Pasado mañana! 😍",
     };
-    const celebrarHito = (h) => celebrarUnaVez(`hito-${h}-${proximo.inicio}`, "💞");
+    const celebrarHito = (h) => !tocaFiesta() && celebrarUnaVez(`hito-${h}-${proximo.inicio}`, "💞"); // (la fiesta tiene su explosión)
     if (ini <= ahora) {
       n = "💞"; txt = "¡Por fin juntos!"; granDia();
-      if (/ s$/.test(ultimoNum || "")) { vibrar([200, 100, 200, 100, 600]); lluvia("💗", 34); } // se veían los últimos segundos
+      if (/ s$/.test(ultimoNum || "")) { if (fiesta) FI.llegar(); else { vibrar([200, 100, 200, 100, 600]); lluvia("💗", 34); } } // se veían los últimos segundos
     }
     else if (exacta) {
       n = enElCorazon(seg);
@@ -1653,7 +1667,8 @@
       ultimoNum = n;
     }
     num.classList.toggle("chico", n.length > 3);
-    $("cuenta-txt").textContent = txt;
+    $("cuenta-txt").textContent = fiesta ? FI.frase(estadoFiesta()) : txt;
+    $("fiesta-otra").hidden = !fiesta || pocoMovimiento();
     $("cuenta-ev").textContent = `${EMOJI[proximo.tipo] || EMOJI.otro} ${proximo.titulo} · ${fechaCorta(proximo.inicio, miTz())}`;
     // cuánto de la espera ya pasó: desde que se agendó hasta que empieza
     const desdeMs = new Date(proximo.creado_en).getTime();
@@ -1669,7 +1684,7 @@
     // la hora de cada uno y el botón para ponerla, cambiarla o, si el viaje se atrasa, volver a contar
     $("cuenta-horas").hidden = !(exacta && (ini > ahora || recien));
     $("cuenta-horas").textContent = exacta ? horasDeCadaUno(proximo.inicio) : "";
-    $("cuenta-poner").hidden = ini <= ahora && !recien;
+    $("cuenta-poner").hidden = (ini <= ahora && !recien && !(!exacta && !dias)) || !!ENSAYO; // (en el ensayo no se toca la hora de verdad)
     $("cuenta-poner-txt").textContent = !exacta ? "¿A qué hora se ven? Pon la hora exacta" : ini > ahora ? "Cambiar la hora" : "¿Se atrasó? Cambia la hora y sigue la cuenta";
   }
   $("juntos-poner").addEventListener("click", () => { irA("ajustes"); $("aj-conocidos").focus(); });
@@ -1701,8 +1716,18 @@
   const poner = (el, txt) => { if (el.textContent !== txt) el.textContent = txt; };
   const CV = window.NosotrosCuenta || null; // si cuenta.js no llegara a cargar, queda el pase de abordar sencillo
   function pintarCuenta() {
-    const s = proximo && proximo.hora_exacta ? segundosPara(proximo) : 0;
-    $("cuenta-viva").hidden = !s;
+    const s = proximo && proximo.hora_exacta ? segundosPara(proximo) : 0, fiesta = enFiesta();
+    $("cuenta-viva").hidden = !s && !fiesta;
+    if (fiesta) {
+      const e = estadoFiesta(); FI.pintar(e); FI.letrero($("cuenta-viva"), $("cv-escena"));
+      poner($("cuenta-txt"), FI.frase(e));
+      const te = $("home-title").querySelector("em"); if (te) poner(te, e.juntos ? "te abraza" : "te extraña"); // (ya no hace falta extrañarse)
+      if (!s) { // (el contador de números va debajo del letrero, para los lectores de pantalla)
+        $("cv-d").parentElement.hidden = true;
+        [["h", "horas"], ["m", "minutos"], ["s", "segundos"]].forEach(([k, varios]) => { if (CV) CV.cifras($("cv-" + k), "00"); else poner($("cv-" + k), "00"); poner($("cv-" + k + "-l"), varios); });
+      }
+      if (s && s <= 10 && seVeCuenta() && !document.querySelector("dialog[open]")) FI.ultimos(s); else FI.quitarFinal();
+    }
     if (!s) return;
     const d = Math.floor(s / 86400), v = [d, Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
     [["d", "día", "días"], ["h", "hora", "horas"], ["m", "minuto", "minutos"], ["s", "segundo", "segundos"]].forEach(([k, uno, varios], i) => {
@@ -1711,7 +1736,7 @@
       poner($("cv-" + k + "-l"), v[i] === 1 ? uno : varios);
     });
     $("cv-d").parentElement.hidden = !d; // en el último día quedan horas, minutos y segundos
-    if (!CV) return;
+    if (!CV || fiesta) return;
     // el diseño: la carta, el pasaje, el tablero o el cielo. El viaje va del que vive más al oeste al otro
     const oeste = tzPareja(), este = oeste === miTz() ? suTz() : miTz(), hoy = new Date();
     const cambio = CV.vestir($("cuenta-viva"), $("cv-escena"), s, {
@@ -1734,8 +1759,8 @@
   function ticCuenta() {
     if (!proximo || !proximo.hora_exacta) return;
     const s = segundosPara(proximo);
-    // cambió lo del corazón (o llegó la hora): se repinta todo; si no, solo los números de la cuenta
-    if ((s ? enElCorazon(s) : "💞") !== ultimoNum) renderJuntos(); else { pintarCuenta(); programarCuenta(); }
+    // cambió lo del corazón (o llegó la hora, o empieza la fiesta): se repinta todo; si no, solo los números de la cuenta
+    if ((s ? enElCorazon(s) : "💞") !== ultimoNum || tocaFiesta() !== enFiesta()) renderJuntos(); else { pintarCuenta(); programarCuenta(); }
   }
   // Se detiene y se pone al día sola: al ocultar la app o volver, al cambiar de pestaña o bajar la página, y al abrir o
   // cerrar algo que tapa el Inicio
@@ -1751,6 +1776,52 @@
     });
     ["heart-num", "cuenta-viva"].forEach((x) => ojo.observe($(x)));
   } else $("tabs").addEventListener("click", () => setTimeout(ticCuenta));
+
+  // ---------- la fiesta de las últimas 24 horas (la dibuja fiesta.js) ----------
+  // Empieza cuando falta un día justo para el viaje (sin la hora exacta, la víspera) y sigue hasta unas horas después de
+  // verse. La primera vez, la pantalla explota: recién cuando se está viendo el Inicio, no detrás de otra cosa.
+  // Para verla antes sin tocar nada: ?ensayo=24 (horas), ?ensayo=30m o ?ensayo=20s. Solo cambia en ese teléfono y hasta
+  // cerrar la página.
+  const FI = window.NosotrosFiesta || null; // si fiesta.js no llegara a cargar, queda el sol del último día
+  const enFiesta = () => !!FI && FI.activa();
+  if (FI) FI.preparar();
+  function tocaFiesta() {
+    if (!FI || !proximo || !(proximo.tipo === "viaje" || /primera vez/i.test(proximo.titulo || ""))) return false;
+    if (!proximo.hora_exacta) { const d = diasEntre(diaHoy(), claveDia(proximo.inicio, miTz())); return d === 0 || d === 1; }
+    const falta = new Date(proximo.inicio).getTime() - Date.now();
+    return falta <= DIA_MS && falta > -RECIEN;
+  }
+  function estadoFiesta() {
+    const exacta = !!proximo.hora_exacta, s = exacta ? segundosPara(proximo) : 0;
+    return { s, exacta, juntos: exacta && !s, dias: Math.max(0, diasEntre(diaHoy(), claveDia(proximo.inicio, miTz()))), hora: Number(aWall(new Date().toISOString(), miTz()).slice(11, 13)) };
+  }
+  // Ya explotó en este teléfono para este viaje (si solo se atrasa unas horas, no explota de nuevo)
+  let explotoEnsayo = false;
+  const yaExploto = () => { if (ENSAYO) return explotoEnsayo; let v = 0; try { v = Number(localStorage.getItem("fiesta-vista")); } catch (e) {} return Math.abs(new Date(proximo.inicio).getTime() - v) < 20 * 3600000; };
+  function anotarExplosion() { explotoEnsayo = true; if (!ENSAYO) try { localStorage.setItem("fiesta-vista", String(new Date(proximo.inicio).getTime())); } catch (e) {} }
+  let fiestaLuego = 0;
+  function revisarFiesta() {
+    clearTimeout(fiestaLuego);
+    if (!FI || FI.ocupada()) return;
+    if (!tocaFiesta()) { if (FI.activa()) { FI.apagar(); if (CV) CV.olvidar(); if (otro) tituloHome(); } return; }
+    if (FI.activa()) return;
+    if (yaExploto()) { FI.encender(estadoFiesta()); return; }
+    if (!$("ritual").hidden || document.getElementById("carga") || document.querySelector("dialog[open]") || !seVeCuenta()) {
+      fiestaLuego = setTimeout(revisarFiesta, 1200); return; // se vuelve a mirar en un ratito
+    }
+    anotarExplosion(); explotarAhora();
+  }
+  const explotarAhora = () => FI.explotar({ estado: estadoFiesta(), alCambiar() { if (!proximo) return; FI.encender(estadoFiesta()); renderJuntos(); } }).then(florecer);
+  $("fiesta-otra").addEventListener("click", () => { if (enFiesta() && !FI.ocupada()) explotarAhora(); });
+  // Si ya había explotado, la app abre de una vez vestida de fiesta (y no rosada hasta que llegan los datos)
+  if (FI && !ENSAYO) {
+    let v = 0; try { v = Number(localStorage.getItem("fiesta-vista")); } catch (e) {}
+    const falta = v - Date.now();
+    if (v && falta <= 86400000 && falta > -RECIEN) FI.encender({ s: Math.max(0, Math.ceil(falta / 1000)), exacta: true, juntos: falta <= 0, dias: 1, hora: 12 });
+  }
+  if (ENSAYO) {
+    const a = document.createElement("a"); a.className = "fi-ensayo"; a.href = location.pathname; a.textContent = "Ensayo: nada de esto es de verdad todavía. Salir"; document.body.append(a);
+  }
 
   // Si mi pareja pone, cambia o quita la hora mientras tengo la app abierta
   function avisarHora(antes, { eventType, new: ev }) {
@@ -1854,6 +1925,7 @@
     $("ruta-yo").style.transform = `translate(${x1.toFixed(2)}px,${y1.toFixed(2)}px)`;
     $("ruta-otro").style.transform = `translate(${x2.toFixed(2)}px,${y2.toFixed(2)}px)`;
     $("ruta-mia").style.strokeDasharray = d; $("ruta-suya").style.strokeDasharray = d;
+    if (enFiesta()) FI.moverChispas([x1, y1], [x2, y2]); // en la fiesta son dos mechas encendidas
   }
   // Caminan por el arco desde donde estaban: al abrir la app, desde las puntas; después, lo que avanzaron
   function andarRuta(s) {
@@ -1879,7 +1951,8 @@
     $("ruta-nombre").textContent = otro.nombre;
     $("ruta-lugar-mio").textContent = lejos ? lugarDe(miTz()) : "";
     $("ruta-lugar-suyo").textContent = lejos ? lugarDe(suTz()) : "";
-    andarRuta(TOPE * Math.min(1, Math.max(0, 1 - falta / ((MES + 1) * DIA_MS))));
+    // (en la fiesta, las mechas salen de las puntas 24 horas antes y se tocan cuando se ven)
+    andarRuta(nivel === "fiesta" ? (falta <= 0 ? 0.5 : TOPE * Math.min(1, Math.max(0.02, 1 - falta / DIA_MS))) : TOPE * Math.min(1, Math.max(0, 1 - falta / ((MES + 1) * DIA_MS))));
     if (nivel === "semana") pintarSemana(dias);
   }
   // La última semana en un calendario de papel: los 7 días antes (tachados los que ya pasaron, encerrado hoy) y el
@@ -1942,19 +2015,20 @@
     if (md === "02-14") return `En San Valentín se abrió ${flor} 💌`;
     return `Hoy se abrió ${flor}`;
   }
-  // Crece cuando de verdad se ve: no detrás de la carga, del saludo del día ni de la celebración del gran día
+  // Crece cuando de verdad se ve: no detrás de la carga, del saludo del día ni de la celebración del gran día (ni a la vez
+  // que la explosión de la fiesta: crece cuando termina)
   function crecerDeNuevo() {
     if (pocoMovimiento() || !G) return;
     porCrecer = true; $("guirnalda").classList.add("por-crecer"); florecer();
   }
   function florecer() {
-    if (!porCrecer || granAbierto || !$("ritual").hidden || document.getElementById("carga") || !seVeCuenta()) return;
+    if (!porCrecer || granAbierto || tocaFiesta() !== enFiesta() || (FI && FI.ocupada()) || !$("ritual").hidden || document.getElementById("carga") || !seVeCuenta()) return;
     porCrecer = false; moverGuirnalda("crece");
   }
   let guirnaldaFin = null;
   function moverGuirnalda(clase) {
     const g = $("guirnalda");
-    try { localStorage.setItem("guirnalda-vista", diaHoy()); } catch (e) {}
+    if (!ENSAYO) try { localStorage.setItem("guirnalda-vista", diaHoy()); } catch (e) {}
     clearTimeout(guirnaldaFin); g.classList.remove("por-crecer", "crece", "abre");
     if (pocoMovimiento()) return;
     void g.offsetWidth; g.classList.add(clase);
